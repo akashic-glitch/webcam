@@ -36,20 +36,23 @@ def authenticated_context(
         finally:
             page.context.close()
 
+def logout(page: Page):
+    selectors.logout_button(page).click()
 
-def open_service_referrals(page: Page) -> Page:
-    """Click the post-login hub's "Service referrals" tile and return the page it opens.
 
-    That tile opens the referrals app in a new browser tab/window (a
-    Playwright "popup") rather than navigating page itself - clicking it
-    without capturing the popup leaves page showing about:blank while the
-    real content loads somewhere Playwright was never told to look, and
-    every later locator call on the stale page times out. expect_popup()
-    is scoped to popups opened by this specific page, so it only catches
-    the one we're triggering.
-    """
-    with page.expect_popup() as popup_info:
-        selectors.service_referrals_button(page).click()
-    new_page = popup_info.value
-    new_page.wait_for_load_state()
-    return new_page
+# def open_service_referrals(page: Page) -> Page:
+#     """Click the post-login hub's "Service referrals" tile and return the page it opens.
+
+#     That tile opens the referrals app in a new browser tab/window (a
+#     Playwright "popup") rather than navigating page itself - clicking it
+#     without capturing the popup leaves page showing about:blank while the
+#     real content loads somewhere Playwright was never told to look, and
+#     every later locator call on the stale page times out. expect_popup()
+#     is scoped to popups opened by this specific page, so it only catches
+#     the one we're triggering.
+#     """
+#     with page.expect_popup() as popup_info:
+#         selectors.service_referrals_button(page).click()
+#     new_page = popup_info.value
+#     new_page.wait_for_load_state()
+#     return new_page

@@ -2,30 +2,30 @@ FIELD LABEL,FIELD NAME,TYPE,Source and Notes
 ACAT Assessment,ACAT_Assessment__c,Checkbox,HTML
 ACAT Assessment Date,ACAT_Assessment_Date__c,Date,HTML
 Address,Address,Address,Downloaded RTF doc
-Alt. Contact Description,Alt_Contact_Description__c,Text(30),HTML
+Alt. Contact Description,Alt_Contact_Description__c,Text,HTML
 Alt. Phone,Alt_Phone__c,Phone,HTML
 Birthdate,Birthdate__c,Date,HTML
-CHSP Services,CHSP_Services__c,Long Text Area(32768),HTML (PINK ROW ON CLIENT SUMMARY)
-Contact Description,Contact_Description__c,Text(30),HTML
-Contact Points,Contact_Points__c,Picklist (Multi-Select),HTML
-Description,Description,Long Text Area(32000),HTML
+CHSP Services,CHSP_Services__c,Long Text,HTML (PINK ROW ON CLIENT SUMMARY)
+Contact Description,Contact_Description__c,Text,HTML
+Contact Points,Contact_Points__c,Picklist,HTML
+Description,Description,Long Text,HTML
 Email,Email,Email,HTML
 External Sign-Up Date,External_Sign_Up_Date__c,Date,HTML
 Gender,Gender__c,Picklist,HTML
-ID Number,ID_Number__c,Text(255),HTML
-Interpreter Details,Interpreter_Details__c,Text Area(255),HTML
+ID Number,ID_Number__c,Text,HTML
+Interpreter Details,Interpreter_Details__c,Text,HTML
 Level Approved,Level_Approved__c,Picklist,HTML
-MAC Summary,MAC_Summary__c,Long Text Area(32768),HTML
+MAC Summary,MAC_Summary__c,Long Text,HTML
 Mobile,MobilePhone,Phone,HTML
 First Name,FirstName,Text(40),HTML
 Last Name,LastName,Text(80),HTML
 Middle Name,MiddleName,Text(40),HTML
 Suffix,Suffix,Text(40),HTML
 Phone,Phone,Phone,HTML
-Preferred Name,Preferred_Name__c,Text(20),HTML (First name unless something in brackets)
-Primary Language,Primary_Language__c,Text(30),HTML
-SAH Notes,HCP_Notes__c,Text Area(255),HTML (COL 2 OF PURPLE ROW)
-Service Type Requirement,Service_Type_Requirement__c,Picklist (Multi-Select),HTML (PINK ROW) (the services in col 1 which have VC mentioned in col 2)
+Preferred Name,Preferred_Name__c,Text,HTML (First name unless something in brackets)
+Primary Language,Primary_Language__c,Text,HTML
+SAH Notes,HCP_Notes__c,Text,HTML (COL 2 OF PURPLE ROW)
+Service Type Requirement,Service_Type_Requirement__c,Picklist,HTML (PINK ROW) (the services in col 1 which have VC mentioned in col 2)
 Take-Up Date,Take_Up_Date__c,Date,HTML (‘Take up deadline’ under Approvals tab → Home support Ongoing)
 Account Type,Account_Type__c,Picklist,Set on ingestion
 Expected Time,Expected_Time__c,Picklist,Set on ingestion

@@ -15,7 +15,7 @@ import sys
 from leader.ledger import DEFAULT_LEDGER_PATH, Ledger
 from leader.notify import LoggingNotifier, check_for_silent_run
 from leader.scraper import incoming_referrals, waitlist_to_ingestion
-from leader.scraper.browser import authenticated_context
+from leader.scraper.browser import authenticated_context, logout
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger("leader.cli")
@@ -27,11 +27,21 @@ def _add_common_args(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def _cmd_logout(args: argparse.Namespace) -> int:
+    with authenticated_context(
+        storage_state_path=args.storage_state, headless=args.headless
+    ) as page:
+        logged_out = logout(page)
+        logger.info("Logged out.")
+
+    return 0
+
+
 def _cmd_scrape_incoming(args: argparse.Namespace) -> int:
     with Ledger(args.ledger_path) as ledger, authenticated_context(
         storage_state_path=args.storage_state, headless=args.headless
     ) as page:
-        accepted = incoming_referrals.run(page, ledger, chunk_size=args.chunk_size)
+        accepted = incoming_referrals.run(page, ledger, batch_size=args.batch_size)
         logger.info("Accepted %d referral(s) to waitlist.", accepted)
         check_for_silent_run(
             referrals_seen=accepted,
@@ -45,9 +55,9 @@ def _cmd_scrape_waitlist(args: argparse.Namespace) -> int:
     with Ledger(args.ledger_path) as ledger, authenticated_context(
         storage_state_path=args.storage_state, headless=args.headless
     ) as page:
-        visited = waitlist_to_ingestion.run(page, ledger, chunk_size=args.chunk_size)
-        summary = ledger.summarize_run(waitlist_to_ingestion.FIELD_GROUPS)
-        logger.info("Visited %d waitlisted client(s). Ledger summary: %s", visited, summary)
+        visited = waitlist_to_ingestion.run(page, ledger, batch_size=args.batch_size)
+        #summary = ledger.summarize_run(waitlist_to_ingestion.FIELD_GROUPS)
+        #logger.info("Visited %d waitlisted client(s). Ledger summary: %s", visited, summary)
         check_for_silent_run(
             referrals_seen=visited,
             referrals_expected=args.expect_referrals,
@@ -92,7 +102,7 @@ def build_parser() -> argparse.ArgumentParser:
     scrape_incoming = subparsers.add_parser(
         "scrape-incoming", help="Accept incoming referrals to the waitlist."
     )
-    scrape_incoming.add_argument("--chunk-size", type=int, default=200)
+    scrape_incoming.add_argument("--batch-size", type=int, default=200)
     scrape_incoming.add_argument("--storage-state", default="storage_state.json")
     scrape_incoming.add_argument("--headless", action="store_true")
     scrape_incoming.add_argument(
@@ -106,7 +116,7 @@ def build_parser() -> argparse.ArgumentParser:
     scrape_waitlist = subparsers.add_parser(
         "scrape-waitlist", help="Scrape waitlisted clients into ledger-persisted Leads."
     )
-    scrape_waitlist.add_argument("--chunk-size", type=int, default=200)
+    scrape_waitlist.add_argument("--batch-size", type=int, default=200)
     scrape_waitlist.add_argument("--storage-state", default="storage_state.json")
     scrape_waitlist.add_argument("--headless", action="store_true")
     scrape_waitlist.add_argument(
@@ -122,6 +132,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_common_args(ingest_parser)
     ingest_parser.set_defaults(func=_cmd_ingest)
+
+    logout_parser = subparsers.add_parser("logout")
+    logout_parser.add_argument("--storage-state", default="storage_state.json")
+    logout_parser.add_argument("--headless", action="store_true")
+    logout_parser.set_defaults(func=_cmd_logout)
 
     return parser
 

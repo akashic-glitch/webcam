@@ -84,8 +84,6 @@ def _wait_for_human_login(page, timeout_ms: int = HUMAN_LOGIN_TIMEOUT_MS) -> Non
     """Block until the post-login landing page appears.
 
     Waits for the "Service and Support Portal" span shown on the landing
-    page once login (including MFA) completes - a stable text marker per
-    CLAUDE.md's preference for text/role locators over volatile signals like
-    URL substrings.
+    page once login (including MFA) completes.
     """
     page.get_by_text("Service and Support Portal", exact=True).wait_for(timeout=timeout_ms)

@@ -5,7 +5,7 @@ def test_parser_has_three_subcommands():
     parser = build_parser()
     args = parser.parse_args(["scrape-incoming"])
     assert args.command == "scrape-incoming"
-    assert args.chunk_size == 200
+    assert args.batch_size == 200
 
     args = parser.parse_args(["ingest", "--ledger-path", "x.db"])
     assert args.command == "ingest"

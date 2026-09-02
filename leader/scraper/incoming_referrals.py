@@ -20,27 +20,25 @@ from playwright.sync_api import Page
 from leader.auth.session import SessionExpiredError, assert_logged_in
 from leader.ledger import Ledger
 from leader.scraper import selectors
-from leader.scraper.browser import open_service_referrals
 
 logger = logging.getLogger("leader.scraper.incoming_referrals")
 
 FIELD_GROUP = "accepted_to_waitlist"
 
 
-def run(page: Page, ledger: Ledger, chunk_size: int = 200) -> int:
-    """Accept up to chunk_size referrals from the Incoming referrals tab.
+def run(page: Page, ledger: Ledger, batch_size: int = 200) -> int:
+    """Accept up to batch_size referrals from the Incoming referrals tab.
 
     Returns the number of referrals actually accepted this run - used by the
     caller to feed leader.notify.check_for_silent_run.
     """
     assert_logged_in(page)
 
-    #page = open_service_referrals(page)
     selectors.service_referrals_button(page).click()
     page.wait_for_load_state()
 
     accepted = 0
-    while accepted < chunk_size:
+    while accepted < batch_size:
         assert_logged_in(page)
 
         row = selectors.first_referral_row(page)
@@ -53,10 +51,8 @@ def run(page: Page, ledger: Ledger, chunk_size: int = 200) -> int:
         referral_id = _extract_referral_id(row)
         if ledger.is_done(referral_id, {FIELD_GROUP}):
             # Mark as not done and try again
-            logger.info(f"Retrying {referral_id}")
             ledger.upsert_field_group(referral_id, FIELD_GROUP, "not done")
-            #logger.info("Referral %s already accepted, skipping.", referral_id)
-            #break
+            logger.info(f"Retrying {referral_id}")
             continue
 
         try:

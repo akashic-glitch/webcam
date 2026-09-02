@@ -19,18 +19,24 @@ from playwright.sync_api import Locator, Page
 import re
 
 
+def logout_button(page) -> Locator:
+    return page.get_by_role("link", name="Logout")
+
+
 def service_referrals_button(page: Page) -> Locator:
     return page.locator("#Servicereferrals")
 
 
+def service_referrals_nav(page: Page) -> Locator:
+    return page.locator("a").filter(has_text="Service referrals").filter(visible=True).first
+
+
 def incoming_referrals_tab(page: Page) -> Locator:
-    # Check if this will work
     #return page.locator("//li[@id='ProviderReferral_IncomingList_Tab']//a[@role='tab']")
     return page.get_by_role("tab", name="Incoming referrals")
 
 
 def waitlist_tab(page: Page) -> Locator:
-    # Check if this will work
     return page.get_by_role("tab", name="Waitlist")
 
 
@@ -39,38 +45,52 @@ def first_referral_row(page: Page) -> Locator:
     #return page.get_by_text(re.compile(r"AC\d{8}"))
 
 
-def expand_referral_row(page: Page) -> Locator:
-    return page.get_by_role("button", name=r"Expand details for").first
-
-
 def accept_to_waitlist_button(page: Page) -> Locator:
     return page.locator("button:has-text('ACCEPT TO WAITLIST')").first
 
 
 def accept_button_in_modal(page: Page) -> Locator:
-    #return page.locator(":text-is('ACCEPT')")
     return page.locator("button:text-is('Accept')").first
 
 
-def first_waitlisted_client(page: Page) -> Locator:
-    # TODO: confirm the real expandable-row/client-card container.
-    return page.locator("table tbody tr").first
+def all_waitlisted_rows(page: Page) -> Locator:
+    return page.locator('.cardrow').all()
 
 
-def view_client_report_button(page: Page) -> Locator:
-    return page.get_by_text("VIEW CLIENT REPORT", exact=False)
+def expand_referral_row(row: Locator) -> Locator:
+    btn = row.page.get_by_role("button", name=r"Expand details for")
+    return row.locator(btn)
 
 
-def view_referral_summary_button(page: Page) -> Locator:
-    return page.get_by_text("VIEW REFERRAL SUMMARY AND CLIENT RECORD", exact=False)
+def view_client_report_button(row: Locator) -> Locator:
+    btn = row.page.locator("button:has-text('VIEW CLIENT REPORT')")
+    return row.locator(btn)
+
+
+def view_referral_summary_button(row: Locator) -> Locator:
+    btn = row.page.locator("a:has-text('VIEW REFERRAL SUMMARY AND CLIENT RECORD')")
+    return row.locator(btn)
+    #return row.locator("button:has-text('VIEW REFERRAL SUMMARY AND CLIENT RECORD')")
 
 
 def client_summary_tab(page: Page) -> Locator:
     return page.get_by_role("tab", name="Client summary")
 
 
+def client_details_tab(page: Page) -> Locator:
+    return page.get_by_role("tab", name="Client details")
+
+
 def approvals_tab(page: Page) -> Locator:
     return page.get_by_role("tab", name="Approvals")
+
+
+def plans_tab(page: Page) -> Locator:
+    return page.get_by_role("tab", name="Plans")
+
+
+def next_waitlist_page_btn(page: Page) -> Locator:
+    return page.get_by_label("Next page - Waitlisted Cards")
 
 
 def field_value_by_label(page: Page, label: str) -> Locator:

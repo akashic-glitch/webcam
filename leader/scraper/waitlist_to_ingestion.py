@@ -15,65 +15,92 @@ Flow 2: Waitlist -> ingestion-ready Lead scraping loop.
 Each field group is written to the ledger separately (leader.ledger) so a
 partial failure - e.g. the RTF address parse fails but the client-summary
 fields scrape fine - is visible and actionable per-group, not just one
-pass/fail for the whole referral, per CLAUDE.md's resilience requirements.
+pass/fail for the whole referral.md's resilience requirements.
 """
 
 from __future__ import annotations
 
 import logging
 import tempfile
+import re
 from pathlib import Path
 
-from playwright.sync_api import Page
+from playwright.sync_api import Locator, Page
 
 from leader.auth.session import SessionExpiredError, assert_logged_in
 from leader.ledger import Ledger
 from leader.lead_schema import Address
 from leader.rtf_address import parse_address_from_rtf
 from leader.scraper import selectors
-from leader.scraper.browser import open_service_referrals
+#from leader.scraper.browser import open_service_referrals
 
 logger = logging.getLogger("leader.scraper.waitlist_to_ingestion")
 
-FIELD_GROUPS = {"address", "client_summary", "approvals"}
+FIELD_GROUPS = {"address", "client_summary", "client_details", "approvals", "plans"}
+#ROWS_PER_PAGE = 50
 
 
-def run(page: Page, ledger: Ledger, chunk_size: int = 200) -> int:
-    """Scrape up to chunk_size waitlisted clients into ledger-persisted field groups.
+def run(page: Page, ledger: Ledger, batch_size: int = 200) -> int:
+    """Scrape up to batch_size waitlisted clients into ledger-persisted field groups.
 
     Returns the number of referrals visited this run (not necessarily all
     fully successful - check ledger.summarize_run() for per-group failures).
     """
     assert_logged_in(page)
-    page = open_service_referrals(page)
-    selectors.incoming_referrals_tab(page).click()
+    selectors.service_referrals_button(page).click()
+    page.wait_for_load_state()
+
     selectors.waitlist_tab(page).click()
 
     visited = 0
-    while visited < chunk_size:
-        assert_logged_in(page)
+    row_index = 0
+    page_index = 1
+    while visited < batch_size:
+        page.wait_for_load_state()
 
-        client = selectors.first_waitlisted_client(page)
-        if client.count() == 0:
-            logger.info("No more waitlisted clients - stopping.")
+        rows = selectors.all_waitlisted_rows(page)
+
+        if len(rows) == 0:
+            logger.info("Waitlist empty - stopping.")
             break
 
-        referral_id = _extract_referral_id(client)
+        # Progress to the next page if necessary
+        if row_index == len(rows):
+            next_page = selectors.next_waitlist_page_btn(page)
+            if next_page:
+                next_page.click()
+                #page.wait_for_load_state()
+                page_index += 1
+                row_index = 0
+                logger.info(f"### PAGE {page_index} ###")
+                continue
+            else:
+                logger.info("No more pages - stopping")
+                break
+
+        row = rows[row_index]
+        referral_id = _extract_referral_id(row)
+
         if ledger.is_done(referral_id, FIELD_GROUPS):
             logger.info("Referral %s already fully scraped, skipping.", referral_id)
-            break  # TODO: same caveat as incoming_referrals - confirm scraped
-            # clients drop off this list rather than needing an explicit skip-past.
+        else:
+            selectors.expand_referral_row(row).click()
+            logger.info(f"Doing row {row_index}/{len(rows)}")
+            _scrape_one(row, ledger, referral_id)
+            visited += 1
 
-        client.click()
-        _scrape_one(page, ledger, referral_id)
-        visited += 1
+        row_index += 1
 
+    logger.info(f"Scraped {visited}/{batch_size} profiles.")
     return visited
 
 
-def _scrape_one(page: Page, ledger: Ledger, referral_id: str) -> None:
+def _scrape_one(row: Locator, ledger: Ledger, referral_id: str) -> None:
+    page = row.page
+
+    # Address
     try:
-        address = _scrape_address(page)
+        address = _scrape_address(row)
         ledger.upsert_field_group(referral_id, "address", "done", address.to_salesforce_dict())
     except SessionExpiredError:
         raise
@@ -81,9 +108,9 @@ def _scrape_one(page: Page, ledger: Ledger, referral_id: str) -> None:
         logger.exception("Address scrape failed for %s", referral_id)
         ledger.upsert_field_group(referral_id, "address", f"failed: {exc}")
 
+    # Client summary tab
     try:
-        selectors.view_referral_summary_button(page).click()
-        selectors.client_summary_tab(page).click()
+        selectors.view_referral_summary_button(row).click()
         client_summary_fields = _scrape_client_summary_fields(page)
         ledger.upsert_field_group(referral_id, "client_summary", "done", client_summary_fields)
     except SessionExpiredError:
@@ -92,6 +119,17 @@ def _scrape_one(page: Page, ledger: Ledger, referral_id: str) -> None:
         logger.exception("Client summary scrape failed for %s", referral_id)
         ledger.upsert_field_group(referral_id, "client_summary", f"failed: {exc}")
 
+    # Client details tab
+    try:
+        details_fields = _scrape_client_details_fields(page)
+        ledger.upsert_field_group(referral_id, "client_details", "done", details_fields)
+    except SessionExpiredError:
+        raise
+    except Exception as exc:
+        logger.exception("Client details scrape failed for %s", referral_id)
+        ledger.upsert_field_group(referral_id, "client_details", f"failed: {exc}")
+
+    # Approvals tab
     try:
         approvals_fields = _scrape_approvals_fields(page)
         ledger.upsert_field_group(referral_id, "approvals", "done", approvals_fields)
@@ -101,52 +139,92 @@ def _scrape_one(page: Page, ledger: Ledger, referral_id: str) -> None:
         logger.exception("Approvals scrape failed for %s", referral_id)
         ledger.upsert_field_group(referral_id, "approvals", f"failed: {exc}")
 
+    # Plans tab
+    try:
+        approvals_fields = _scrape_plans_fields(page)
+        ledger.upsert_field_group(referral_id, "plans", "done", approvals_fields)
+    except SessionExpiredError:
+        raise
+    except Exception as exc:
+        logger.exception("Plans scrape failed for %s", referral_id)
+        ledger.upsert_field_group(referral_id, "plans", f"failed: {exc}")
 
-def _scrape_address(page: Page) -> Address:
-    with page.expect_download() as download_info:
-        selectors.view_client_report_button(page).click()
-        # TODO: confirm the download is triggered directly by this click and
-        # not by a follow-up action inside the loading modal (CLAUDE.md: "Wait
-        # at loading modal, download rtf file") - if it's a follow-up action,
-        # that click needs to happen here too, still inside this block.
+
+    # Navigate back to the waitlist
+    logger.info(f"Successfuly scraped {referral_id}")
+    selectors.service_referrals_nav(page).click()
+    #page.wait_for_load_state()
+
+
+def _scrape_address(row: Locator) -> Address:
+    with row.page.expect_download() as download_info:
+        selectors.view_client_report_button(row).click()
     download = download_info.value
 
     with tempfile.TemporaryDirectory() as tmp_dir:
         rtf_path = Path(tmp_dir) / download.suggested_filename
         download.save_as(rtf_path)
         rtf_text = rtf_path.read_text(errors="replace")
-        # rtf_path (and tmp_dir) are removed on exit here - the rtf is
-        # discarded once parsed, per CLAUDE.md.
 
     return parse_address_from_rtf(rtf_text)
 
+def _scrape_client_details_fields(page: Page) -> dict:
+    selectors.client_details_tab(page).click()
+
+    h3 = page.get_by_role("heading", name="Personal information")
+    personal_info = page.locator(".edit-group").filter(has=h3)
+
+    h3 = page.get_by_role("heading", name="Primary Contact")
+    primary_contact = page.locator(".edit-group").filter(has=h3)
+
+    h3 = page.get_by_role("heading", name="Communication requirements")
+    communication_reqs = page.locator(".edit-group").filter(has=h3)
+
+    return {
+        'personal_info_dump': personal_info.all_inner_texts(),
+        'primary_contact_dump': primary_contact.all_inner_texts(),
+        'communication_dump': communication_reqs.all_inner_texts(),
+    }
 
 def _scrape_client_summary_fields(page: Page) -> dict:
-    """# TODO: implement per lead_fields_annotated.csv's Client Summary tab
-    notes. Most fields are simple label/value lookups
-    (selectors.field_value_by_label), but three need dedicated handling once
-    the real table structure is visible:
-      - CHSP_Services__c: the pink row on this tab
-      - HCP_Notes__c: column 2 of the purple row
-      - Service_Type_Requirement__c: pink-row services whose column-2 entry
-        mentions 'VC'
-    Placeholder returns no fields yet - the ledger will record this group as
-    "done" with an empty dict until this is filled in against the live DOM.
-    """
-    return {}
+    selectors.client_summary_tab(page).click()
+
+    header = page.locator("div.line-break.tabbed-view-header")
+    assessments_row = page.locator(".panel.list-panel").first.locator(".row")
+    chsp_row = page.locator(".chsp").locator(".col-sm-10") # PINK
+    sah_row = page.locator(".sah.row").locator(".col-sm-6").all() # PURPLE
+
+    return {
+        'header_dump': header.all_inner_texts(),
+        'assessments_dump': assessments_row.all_inner_texts(),
+        'chsp_dump': chsp_row.all_inner_texts(),
+        'sah_dump': sah_row[1].all_inner_texts() if len(sah_row) > 1 else [],
+    }
 
 
 def _scrape_approvals_fields(page: Page) -> dict:
-    """# TODO: implement - Take_Up_Date__c ('Take up deadline') lives under
-    the Approvals tab -> Home support Ongoing per lead_fields_annotated.csv.
+    """ Take_Up_Date__c ('Take up deadline') lives under
+    the Approvals tab -> Home support Ongoing.
     """
     selectors.approvals_tab(page).click()
-    return {}
+    home_support = page.locator("#CurrentHomesupport_0")
+
+    return {
+        'home_support_dump': home_support.all_inner_texts(),
+    }
+
+def _scrape_plans_fields(page: Page) -> dict:
+    selectors.plans_tab(page).click()
+
+    summary = page.locator("div[id='summary'] div[class='detailsummary'] div")
+
+    return {
+        'summary': summary.all_inner_texts(),
+    }
 
 
-def _extract_referral_id(client) -> str:
-    """# TODO: pull the real referral ID - visible text, data attribute,
-    whatever the portal exposes that isn't a securemtoken.
-    """
-    text = client.inner_text().strip()
-    return text.split()[0] if text else "UNKNOWN"
+
+def _extract_referral_id(row) -> str:
+    matches = re.findall(r"AC\d{8}", row.inner_text())
+
+    return matches[0] if len(matches) else "UNKNOWN"
