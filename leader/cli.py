@@ -15,7 +15,8 @@ import sys
 from leader.ledger import DEFAULT_LEDGER_PATH, Ledger
 from leader.notify import LoggingNotifier, check_for_silent_run
 from leader.scraper import incoming_referrals, waitlist_to_ingestion
-from leader.scraper.browser import authenticated_context, logout
+from leader.scraper.browser import authenticated_context
+from leader.auth.session import assert_logged_in, logout
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger("leader.cli")
@@ -27,12 +28,20 @@ def _add_common_args(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def _cmd_login(args: argparse.Namespace) -> int:
+    with authenticated_context(storage_state_path=args.storage_state) as page:
+        assert_logged_in(page)
+        logger.info("Logged in")
+
+    return 0
+
+
 def _cmd_logout(args: argparse.Namespace) -> int:
     with authenticated_context(
         storage_state_path=args.storage_state, headless=args.headless
     ) as page:
-        logged_out = logout(page)
-        logger.info("Logged out.")
+        logout(page)
+        logger.info("Logged out")
 
     return 0
 
@@ -132,6 +141,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_common_args(ingest_parser)
     ingest_parser.set_defaults(func=_cmd_ingest)
+
+    login_parser = subparsers.add_parser("login")
+    login_parser.add_argument("--storage-state", default="storage_state.json")
+    login_parser.set_defaults(func=_cmd_login)
 
     logout_parser = subparsers.add_parser("logout")
     logout_parser.add_argument("--storage-state", default="storage_state.json")

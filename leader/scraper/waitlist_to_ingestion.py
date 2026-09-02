@@ -88,6 +88,7 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200) -> int:
             logger.info(f"Doing row {row_index}/{len(rows)}")
             _scrape_one(row, ledger, referral_id)
             visited += 1
+            logger.info(f"Scraped {referral_id} [{visited}/{batch_size}]")
 
         row_index += 1
 
@@ -151,7 +152,6 @@ def _scrape_one(row: Locator, ledger: Ledger, referral_id: str) -> None:
 
 
     # Navigate back to the waitlist
-    logger.info(f"Successfuly scraped {referral_id}")
     selectors.service_referrals_nav(page).click()
     #page.wait_for_load_state()
 

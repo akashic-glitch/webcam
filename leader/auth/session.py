@@ -6,15 +6,11 @@ CLAUDE.md). Rather than letting a dead session surface as a confusing
 "element not found" error partway through a click chain, every navigation
 step should call assert_logged_in(page) first and get a clear,
 specifically-typed SessionExpiredError instead.
-
-# TODO: verify the real redirect-to-login URL pattern and/or a stable
-# on-login-page marker element against the live portal (playwright codegen
-# or just watching what a manual logout does), and update
-# LOGIN_URL_MARKER / _is_login_page accordingly. Placeholder marker below is
-# a best guess based on typical PRODA/myID-style portals.
 """
 
 from __future__ import annotations
+
+import leader.scraper.selectors
 
 LOGIN_URL_MARKER = "thirdparty-3.myac.gov.au"
 # "Please select a method for logging in"
@@ -46,3 +42,10 @@ def assert_logged_in(page) -> None:
             f"Portal redirected to what looks like the login page ({page.url}); "
             "session has expired mid-run."
         )
+
+def logout(page) -> None:
+    try:
+        assert_logged_in(page)
+        selectors.logout_button(page).click()
+    except Exception as exc:
+        logger.exception(f"Failed: {exc}")

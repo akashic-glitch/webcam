@@ -2,9 +2,7 @@
 Swappable auth module for the My Aged Care Service Provider Portal.
 
 Isolated behind ensure_authenticated() so the scraping loop never touches
-auth internals - per CLAUDE.md, this is what becomes a fully unattended
-federated/trusted-device flow later without the scraping loop itself
-changing.
+auth internals.
 
 Today's reality: PRODA/myID-style federated identity with mobile-app MFA on
 every fresh login, and no "remember this device" option available to us.
@@ -13,11 +11,6 @@ across runs so a session that's still alive (inactivity timeout not yet
 hit) skips auth entirely, but any time that's not the case, it opens the
 login page and blocks - with a generous timeout - for a human to clear the
 MFA prompt once, then saves the new session.
-
-# TODO: this session has no portal credentials or live browser to verify
-# against. Confirm PORTAL_URL, the post-login marker used by
-# _wait_for_human_login, and the actual inactivity-timeout window
-# empirically (see CLAUDE.md TODOs) before relying on this for daily runs.
 """
 
 from __future__ import annotations
@@ -26,7 +19,6 @@ import logging
 from pathlib import Path
 
 from playwright.sync_api import BrowserContext, Page, Playwright
-
 from leader.auth.session import _is_login_page
 
 logger = logging.getLogger("leader.auth")
