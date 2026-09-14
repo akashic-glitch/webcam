@@ -40,13 +40,9 @@ def waitlist_tab(page: Page) -> Locator:
     return page.get_by_role("tab", name="Waitlist")
 
 
-def first_referral_row(page: Page) -> Locator:
-    return page.locator('.cardrow').first
-    #return page.get_by_text(re.compile(r"AC\d{8}"))
-
-
-def accept_to_waitlist_button(page: Page) -> Locator:
-    return page.locator("button:has-text('ACCEPT TO WAITLIST')").first
+def accept_to_waitlist_button(row: Locator) -> Locator:
+    btn = row.page.locator("button:has-text('ACCEPT TO WAITLIST')")
+    return row.locator(btn)
 
 
 def accept_button_in_modal(page: Page) -> Locator:
@@ -90,7 +86,7 @@ def plans_tab(page: Page) -> Locator:
 
 
 def next_waitlist_page_btn(page: Page) -> Locator:
-    return page.get_by_label("Next page - Waitlisted Cards")
+    return page.get_by_label(r"Next page -")
 
 
 def field_value_by_label(page: Page, label: str) -> Locator:

@@ -38,17 +38,35 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200) -> int:
     page.wait_for_load_state()
 
     accepted = 0
+    row_index = 0
+    page_index = 1
+
     while accepted < batch_size:
-        assert_logged_in(page)
+        page.wait_for_load_state()
 
-        row = selectors.first_referral_row(page)
-        row.wait_for(state="visible")
+        rows = selectors.all_waitlisted_rows(page)
 
-        if row.count() == 0:
-            logger.info("No more incoming referrals - stopping.")
+        if len(rows) == 0:
+            logger.info("Incoming referrals list empty - stopping.")
             break
 
+        # Progress to the next page if necessary
+        if row_index == len(rows):
+            next_page = selectors.next_waitlist_page_btn(page)
+            if next_page.count():
+                next_page.click()
+                page.wait_for_load_state()
+                page_index += 1
+                row_index = 0
+                logger.info(f"### PAGE {page_index} ###")
+                continue
+            else:
+                logger.info("No more pages - stopping")
+                break
+
+        row = rows[row_index]
         referral_id = _extract_referral_id(row)
+
         if ledger.is_done(referral_id, {FIELD_GROUP}):
             # Mark as not done and try again
             ledger.upsert_field_group(referral_id, FIELD_GROUP, "not done")
@@ -56,14 +74,22 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200) -> int:
             continue
 
         try:
-            selectors.expand_referral_row(page).click()
-            selectors.accept_to_waitlist_button(page).click()
+            selectors.expand_referral_row(row).click()
+            accept_btn = selectors.accept_to_waitlist_button(row)
+            if accept_btn.count() == 0:
+                logger.info(f"Unable to accept referral for {referral_id}, skipping")
+                row_index += 1
+                continue
+            accept_btn.click()
             accept_btn = selectors.accept_button_in_modal(page)
             accept_btn.click()
             accept_btn.wait_for(state="detached")
-            ledger.upsert_field_group(referral_id, FIELD_GROUP, "done")
-            logger.info(f"Accepted {referral_id}")
+            
             accepted += 1
+            row_index += 1
+
+            ledger.upsert_field_group(referral_id, FIELD_GROUP, "done")
+            logger.info(f"Accepted {referral_id} [{accepted}/{batch_size}]")
         except SessionExpiredError:
             raise
         except Exception as exc:
