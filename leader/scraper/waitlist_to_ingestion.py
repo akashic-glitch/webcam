@@ -30,14 +30,19 @@ from playwright.sync_api import Locator, Page
 from leader.auth.session import SessionExpiredError, assert_logged_in
 from leader.ledger import Ledger
 from leader.lead_schema import Address
-from leader.rtf_address import parse_address_from_rtf
+from leader.rtf_address import parse_client_from_rtf
 from leader.scraper import selectors
-#from leader.scraper.browser import open_service_referrals
 
 logger = logging.getLogger("leader.scraper.waitlist_to_ingestion")
 
-FIELD_GROUPS = {"address", "client_summary", "client_details", "approvals", "plans"}
-#ROWS_PER_PAGE = 50
+FIELD_GROUPS = {
+    "address",
+    "contact",
+    "client_summary",
+    "client_details",
+    "approvals",
+    "plans",
+}
 
 
 def run(page: Page, ledger: Ledger, batch_size: int = 200) -> int:
@@ -69,7 +74,7 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200) -> int:
             next_page = selectors.next_waitlist_page_btn(page)
             if next_page:
                 next_page.click()
-                #page.wait_for_load_state()
+                page.wait_for_load_state()
                 page_index += 1
                 row_index = 0
                 logger.info(f"### PAGE {page_index} ###")
@@ -85,7 +90,7 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200) -> int:
             logger.info("Referral %s already fully scraped, skipping.", referral_id)
         else:
             selectors.expand_referral_row(row).click()
-            logger.info(f"Doing row {row_index}/{len(rows)}")
+            logger.info(f"Doing row {row_index + 1}/{len(rows)} of page {page_index}")
             _scrape_one(row, ledger, referral_id)
             visited += 1
             logger.info(f"Scraped {referral_id} [{visited}/{batch_size}]")
@@ -99,10 +104,11 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200) -> int:
 def _scrape_one(row: Locator, ledger: Ledger, referral_id: str) -> None:
     page = row.page
 
-    # Address
+    # Address, phone, mobile and email
     try:
-        address = _scrape_address(row)
+        address, phone, mobile, email = _scrape_address_phone_email(row)
         ledger.upsert_field_group(referral_id, "address", "done", address.to_salesforce_dict())
+        ledger.upsert_field_group(referral_id, "contact", "done", {'contact': {'phone': phone, 'mobile': mobile, 'email': email}})
     except SessionExpiredError:
         raise
     except Exception as exc:
@@ -156,7 +162,7 @@ def _scrape_one(row: Locator, ledger: Ledger, referral_id: str) -> None:
     #page.wait_for_load_state()
 
 
-def _scrape_address(row: Locator) -> Address:
+def _scrape_address_phone_email(row: Locator) -> tuple[Address, str, str, str]:
     with row.page.expect_download() as download_info:
         selectors.view_client_report_button(row).click()
     download = download_info.value
@@ -166,7 +172,7 @@ def _scrape_address(row: Locator) -> Address:
         download.save_as(rtf_path)
         rtf_text = rtf_path.read_text(errors="replace")
 
-    return parse_address_from_rtf(rtf_text)
+    return parse_client_from_rtf(rtf_text)
 
 def _scrape_client_details_fields(page: Page) -> dict:
     selectors.client_details_tab(page).click()

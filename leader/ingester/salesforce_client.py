@@ -1,37 +1,24 @@
-"""
-Thin Salesforce API wrapper so leader.ingester.ingest isn't hard-coded to one
-client library.
-
-# TODO: swap in whichever Salesforce client the team prefers - defaults to
-# simple-salesforce (`pip install leader[salesforce]`) since it's the most
-# common choice for this kind of integration, but nothing outside this file
-# needs to know that.
-"""
-
 from __future__ import annotations
 
-from typing import Protocol
+import os
+from simple_salesforce import Salesforce
+from simple_salesforce.format import format_soql
 
 
-class SalesforceClient(Protocol):
-    def create_lead(self, data: dict) -> str:
-        """Create a Lead record; return its new Salesforce ID."""
-        ...
+class SalesforceClient:
 
-
-class SimpleSalesforceClient:
-    """SalesforceClient backed by the `simple-salesforce` package."""
-
-    def __init__(self, username: str, password: str, security_token: str, domain: str = "login"):
-        from simple_salesforce import Salesforce  # optional dependency, imported lazily
+    def __init__(self):
 
         self._sf = Salesforce(
-            username=username,
-            password=password,
-            security_token=security_token,
-            domain=domain,
+            domain=os.getenv('SALESFORCE_DOMAIN'),
+            consumer_key=os.getenv('SALESFORCE_API_KEY'),
+            consumer_secret=os.getenv('SALESFORCE_API_SECRET'),
         )
 
     def create_lead(self, data: dict) -> str:
         result = self._sf.Lead.create(data)
         return result["id"]
+
+    def check_already_known(self, mac_id: str) -> bool:
+        res = self._sf.search(f"FIND {{{mac_id}}} LIMIT 1")
+        return res and len(res["searchRecords"])

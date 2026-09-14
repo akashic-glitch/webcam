@@ -10,7 +10,10 @@ specifically-typed SessionExpiredError instead.
 
 from __future__ import annotations
 
-import leader.scraper.selectors
+from leader.scraper import selectors
+import logging
+
+logger = logging.getLogger("leader.session")
 
 LOGIN_URL_MARKER = "thirdparty-3.myac.gov.au"
 # "Please select a method for logging in"

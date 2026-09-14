@@ -66,11 +66,11 @@ class Lead(BaseModel):
     first_name: str = Field(..., alias="FirstName")
     last_name: str = Field(..., alias="LastName")
     middle_name: str | None = Field(None, alias="MiddleName")
-    suffix: str | None = Field(None, alias="Suffix")
+    suffix: str | None = Field(None, alias="Suffix") # not used atm
     preferred_name: str = Field(
         ...,
         alias="Preferred_Name__c",
-        description="HTML — bracketed portion of the full name if present, else First Name.",
+        description="Bracketed portion of the full name if present, else First Name.",
     )
     birthdate: date = Field(..., alias="Birthdate__c")
     gender: str = Field(..., alias="Gender__c")
@@ -86,10 +86,7 @@ class Lead(BaseModel):
     id_number: str = Field(..., alias="ID_Number__c")
     primary_language: str | None = Field(None, alias="Primary_Language__c")
     interpreter_details: str | None = Field(None, alias="Interpreter_Details__c")
-
-    # Standard "Company" field, required & non-blank on Lead; this org
-    # repurposes it to hold the client's full name.
-    company: str = Field(..., alias="Company")
+    mac_summary: str | None = Field(None, alias="MAC_Summary__c")
 
     # --- Address (RTF) ---
     address: Address
@@ -98,29 +95,12 @@ class Lead(BaseModel):
     acat_assessment: bool = Field(..., alias="ACAT_Assessment__c")
     acat_assessment_date: date | None = Field(None, alias="ACAT_Assessment_Date__c")
     level_approved: str | None = Field(None, alias="Level_Approved__c")
-    chsp_services: str | None = Field(
-        None,
-        alias="CHSP_Services__c",
-        description="HTML — the pink row on the Client Summary tab.",
-    )
-    mac_summary: str | None = Field(None, alias="MAC_Summary__c")
-    description: str | None = Field(None, alias="Description")
-    sah_notes: str | None = Field(
-        None,
-        alias="HCP_Notes__c",
-        description="HTML — column 2 of the purple row.",
-    )
-    service_type_requirement: list[str] = Field(
-        default_factory=list,
-        alias="Service_Type_Requirement__c",
-        description="HTML — pink row; services in column 1 whose column-2 entry mentions 'VC'.",
-    )
+    chsp_services: str | None = Field(None, alias="CHSP_Services__c")
+    description: str | None = Field(None, alias="Description") # not required
+    sah_notes: str | None = Field(None, alias="HCP_Notes__c")
+    service_type_requirement: str | None = Field(None, alias="Service_Type_Requirement__c")
     external_sign_up_date: date | None = Field(None, alias="External_Sign_Up_Date__c")
-    take_up_date: date | None = Field(
-        None,
-        alias="Take_Up_Date__c",
-        description="HTML — 'Take up deadline' under Approvals tab -> Home support Ongoing.",
-    )
+    take_up_date: date | None = Field(None, alias="Take_Up_Date__c")
 
     # --- INGEST: filled by the ingester's business logic, never scraped ---
     account_type: str | None = Field(None, alias="Account_Type__c")

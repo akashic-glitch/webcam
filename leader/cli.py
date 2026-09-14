@@ -38,7 +38,7 @@ def _cmd_login(args: argparse.Namespace) -> int:
 
 def _cmd_logout(args: argparse.Namespace) -> int:
     with authenticated_context(
-        storage_state_path=args.storage_state, headless=args.headless
+        storage_state_path=args.storage_state, headless=True
     ) as page:
         logout(page)
         logger.info("Logged out")
@@ -76,30 +76,26 @@ def _cmd_scrape_waitlist(args: argparse.Namespace) -> int:
 
 
 def _cmd_ingest(args: argparse.Namespace) -> int:
-    # Local import: keeps the simple-salesforce dependency optional for
-    # everything else in the CLI.
     from leader.ingester import ingest
-    from leader.ingester.salesforce_client import SimpleSalesforceClient
+    from leader.ingester.salesforce_client import SalesforceClient
+    from dotenv import load_dotenv
+
+    load_dotenv()
 
     missing = [
         var
-        for var in ("SF_USERNAME", "SF_PASSWORD", "SF_SECURITY_TOKEN")
-        if not os.environ.get(var)
+        for var in ('SALESFORCE_DOMAIN', 'SALESFORCE_API_KEY', 'SALESFORCE_API_SECRET')
+        if not os.getenv(var)
     ]
     if missing:
         logger.error("Missing required environment variable(s): %s", ", ".join(missing))
         return 1
 
-    client = SimpleSalesforceClient(
-        username=os.environ["SF_USERNAME"],
-        password=os.environ["SF_PASSWORD"],
-        security_token=os.environ["SF_SECURITY_TOKEN"],
-        domain=os.environ.get("SF_DOMAIN", "login"),
-    )
+    client = SalesforceClient()
 
     with Ledger(args.ledger_path) as ledger:
         referral_ids = ledger.all_referral_ids()
-        created = ingest.run(ledger, client, referral_ids)
+        created = ingest.run(ledger, client, referral_ids, batch_size=args.batch_size)
         logger.info("Ingested %d Lead(s) into Salesforce.", created)
     return 0
 
@@ -139,8 +135,9 @@ def build_parser() -> argparse.ArgumentParser:
     ingest_parser = subparsers.add_parser(
         "ingest", help="Ingest fully-scraped ledger rows into Salesforce."
     )
-    _add_common_args(ingest_parser)
+    ingest_parser.add_argument("--batch-size", type=int, default=-1)
     ingest_parser.set_defaults(func=_cmd_ingest)
+    _add_common_args(ingest_parser)
 
     login_parser = subparsers.add_parser("login")
     login_parser.add_argument("--storage-state", default="storage_state.json")

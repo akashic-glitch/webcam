@@ -70,17 +70,17 @@ class Ledger:
             return cur.fetchone()
 
     def is_done(self, referral_id: str, required_groups: set[str]) -> bool:
-        """A referral is done once every group in required_groups is recorded as 'done'.
-
-        required_groups is supplied by the caller (e.g. the waitlist-to-ingestion
-        flow knows it needs {"client_summary", "address", "approvals"}) rather than
-        hardcoded here, so the ledger stays a generic per-field-group status store.
-        """
+        # A referral is done once every group in required_groups is recorded as 'done'.
+        
         row = self._get_row(referral_id)
         if row is None:
             return False
         statuses = json.loads(row["field_group_status"])
         return all(statuses.get(g) == "done" for g in required_groups)
+
+    def is_group_true(self, referral_id: str, group: str) -> bool:
+        statuses = self.get_field_group_status(referral_id)
+        return bool(statuses.get(group))
 
     def get_pending(self, referral_ids: list[str], required_groups: set[str]) -> list[str]:
         """Filter referral_ids down to those not yet fully done, preserving order."""

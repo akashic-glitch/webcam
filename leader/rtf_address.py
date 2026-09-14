@@ -36,8 +36,12 @@ from leader.lead_schema import Address
 CLIENT_DETAILS_HEADING = "Client Details"
 NEXT_SECTION_HEADING = "Support Network"
 
-_ADDRESS_ROW_RE = re.compile(r"Address\|([^|]+)\|")
+# ROW SAMPLE:
+# Phone – Home|+610277777777|Phone – Mobile|+610477777777|\nEmail|\nnot applicable
 
+_ADDRESS_ROW_RE = re.compile(r"Address\|([^|]+)\|")
+_PHONE_EMAIL_ROW_RE = re.compile(r"\nPhone[^|]+\|([^|]+)\|[^|]+\|([^|]+)\|[^|]+\|([^|]+)")
+_EMAIL_RE = r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
 
 class AddressParseError(Exception):
     """Raised when the client's address can't be located or parsed out of the RTF."""
@@ -75,13 +79,33 @@ def _split_address_value(value: str) -> Address:
     )
 
 
-def parse_address_from_rtf(rtf_text: str) -> Address:
-    """Given the full text of a client-summary .rtf file, return the client's Address."""
+def parse_client_from_rtf(rtf_text: str) -> tuple[Address, str, str, str]:
+    """Given the full text of a client-summary .rtf file, return the client's Address,
+       home phone, mobile phone and email"""
     plain_text = rtf_to_text(rtf_text)
     section = _extract_client_details_section(plain_text)
+
     match = _ADDRESS_ROW_RE.search(section)
     if match is None:
         raise AddressParseError(
             f"no 'Address' row found in the '{CLIENT_DETAILS_HEADING}' section"
         )
-    return _split_address_value(match.group(1))
+
+    address = _split_address_value(match.group(1))
+
+    match = _PHONE_EMAIL_ROW_RE.search(section)
+    if match is None:
+        raise AddressParseError(
+            f"no 'Phone' row found in the '{CLIENT_DETAILS_HEADING}' section"
+        )
+
+    phone, mobile, email = "", "", ""
+
+    if re.match(r"\+?\d+", match.group(1)):
+        phone = match.group(1)
+    if re.match(r"\+?\d+", match.group(2)):
+        mobile = match.group(2)
+    if re.search(_EMAIL_RE, match.group(3)):
+        email = match.group(3).strip("\n")
+
+    return address, phone, mobile, email
