@@ -62,7 +62,6 @@ def run(ledger: Ledger, client: SalesforceClient, referral_ids: list[str], batch
 
             lead = _build_lead(referral_id, ledger.get_lead_data(referral_id))
             lead = _fill_ingest_fields(lead)
-            #lead = translate_picklists(lead)
 
             # check if the lead is already with a provider
             if re.match(r"Committed", lead.sah_status):
@@ -102,6 +101,7 @@ def _build_lead(referral_id: str, raw: dict) -> Lead:
         postal_code=raw.pop("PostalCode", None),
         country=raw.pop("Country", "Australia"),
     )
+    address.format()
 
     yanked["phone"] = raw["contact"]["phone"]
     yanked["mobile"] = raw["contact"]["mobile"]
@@ -146,10 +146,7 @@ def _build_lead(referral_id: str, raw: dict) -> Lead:
     yanked["level_approved"] = _get_level(raw["sah_dump"])
     yanked["sah_notes"] = _get_sah_notes(raw["sah_dump"])
     yanked["external_sign_up_date"] = _get_external_date(raw["sah_dump"])
-
     yanked["take_up_date"] = _get_take_up_date(raw["home_support_dump"])
-
-    pprint.pp(yanked["service_type_requirement"])
 
     return Lead(address=address, **yanked)
 

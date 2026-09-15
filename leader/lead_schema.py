@@ -29,6 +29,8 @@ from datetime import date
 
 from pydantic import BaseModel, ConfigDict, Field
 
+import re
+
 
 class Address(BaseModel):
     """Parsed out of the downloaded RTF client summary — the one field not on the HTML profile."""
@@ -48,6 +50,11 @@ class Address(BaseModel):
             "Country": self.country,
         }
 
+    def format(self):
+        self.street = re.match(r"^[^\d]*(\d.*)$", self.street).group(1)
+        self.street = self.street.replace(", ", "/")
+        self.street = " ".join([w.capitalize() for w in self.street.split(" ")])
+        self.city = " ".join([w.capitalize() for w in self.city.split(" ")])
 
 class Lead(BaseModel):
     """

@@ -33,6 +33,11 @@ from leader.lead_schema import Address
 from leader.rtf_address import parse_client_from_rtf
 from leader.scraper import selectors
 
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s"
+)
+
 logger = logging.getLogger("leader.scraper.waitlist_to_ingestion")
 
 FIELD_GROUPS = {
