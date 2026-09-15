@@ -113,6 +113,7 @@ class Lead(BaseModel):
     account_type: str | None = Field(None, alias="Account_Type__c")
     expected_time: str | None = Field(None, alias="Expected_Time__c")
     first_entered_as_sah_lead: date | None = Field(None, alias="First_Entered__c")
+    last_wait_time_update: date | None = Field(None, alias="Last_Wait_Time_Update__c")
     funding_scheme: str | None = Field(None, alias="Funding_Scheme__c")
     lead_status: str | None = Field(None, alias="Status")
     mac_id_ndis_id: str | None = Field(None, alias="MAC_ID_NDIS_ID__c")

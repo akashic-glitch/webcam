@@ -64,7 +64,7 @@ def run(ledger: Ledger, client: SalesforceClient, referral_ids: list[str], batch
             lead = _fill_ingest_fields(lead)
 
             # check if the lead is already with a provider
-            if re.match(r"Committed", lead.sah_status):
+            if lead.sah_status and re.match(r"Committed", lead.sah_status):
                 logger.info(f"{referral_id} already committed; not uploading")
                 continue
 
@@ -103,10 +103,6 @@ def _build_lead(referral_id: str, raw: dict) -> Lead:
     )
     address.format()
 
-    yanked["phone"] = raw["contact"]["phone"]
-    yanked["mobile"] = raw["contact"]["mobile"]
-    yanked["email"] = raw["contact"]["email"]
-
     [name, gender_age, location, lang, primary_contact, *_] = raw["header_dump"][0].split('\n')
     [gender, _, birthday_str, *_] = gender_age.split(",")
 
@@ -116,10 +112,14 @@ def _build_lead(referral_id: str, raw: dict) -> Lead:
     yanked["contact_description"] = _get_contact_description(raw["primary_contact_dump"])
 
     [
+        yanked["phone"],
+        yanked["mobile"],
+        yanked["email"],
+    ] = _get_contact(raw["contact"])
+    [
         yanked["alt_contact_description"],
         yanked["alt_phone"],
     ] = _get_alt_contact(raw["header_dump"][0])
-
     [
         yanked["suffix"],
         yanked["first_name"],
@@ -127,17 +127,14 @@ def _build_lead(referral_id: str, raw: dict) -> Lead:
         yanked["last_name"],
         yanked["preferred_name"],
     ] = _split_name(name)
-
     [
         yanked["primary_language"],
         yanked["interpreter_details"],
     ] = _get_comm_details(raw["communication_dump"][0])
-
     [
         yanked["acat_assessment"],
         yanked["acat_assessment_date"],
     ] = _get_acat(raw["assessments_dump"][0])
-
     [
         yanked["chsp_services"],
         yanked["service_type_requirement"],
@@ -154,6 +151,12 @@ def _format_summary(dump: list[str]) -> str:
     if not dump: return ""
     text = dump[0].replace("\xa0", "")
     return re.sub(r"\n{3,}\s*", "\n\n", text)
+
+def _get_contact(contact: dict) -> list[str]:
+    phone = contact["phone"].replace("+610", "0")
+    mobile = contact["mobile"].replace("+610", "0")
+    email = contact["email"]
+    return [phone or mobile, mobile, email]
 
 def _get_alt_contact(dump: str) -> tuple[str, str]:
     match = re.search(r"\nCarer: (.+) - (\+?[\d\s]+)\n", dump)
@@ -346,33 +349,29 @@ def _get_sah_status(lead: Lead) -> str:
     def maxval(d: dict) -> int:
         return 0 if not d else max(d.values())
 
-    verdict = "No ACAT Assessment"
-
     if maxval(providers) > 0:
         # there's a provider whose service hasn't ended
-        #return "Committed With Another Provider"
-        verdict = "Committed With Another Provider"
-
+        return "Committed With Another Provider"
     elif not pending and maxval(packages) < 1:
         # nothing pending with no packages or all are withdrawn
-        #return "Opted Out"
-        verdict = "Opted Out"
-
+        return "Opted Out"
     elif maxval(packages) > 0:
         # package assigned, overpowers anything pending
-        #return "Assigned"
-        verdict = "Assigned"
-
+        return "Assigned"
     elif pending:
-        #return "Awaiting Package Assignment"
-        verdict = "Awaiting Package Assignment"
-
-
-    #pprint.pp(lines)
-    #print(f"‣ {verdict}\n")
-    return verdict
+        return "Awaiting Package Assignment"
+    else:
+        return "No ACAT Assessment"
 
 def _fill_ingest_fields(lead: Lead) -> Lead:
+
+    sah_status = _get_sah_status(lead)
+
+    first_entered = date.today() if sah_status == "Awaiting Package Assignment" else None
+
+    if sah_status == "No ACAT Assessment":
+        lead.acat_assessment = False
+        lead.acat_assessment_date = None
 
     # Determine the funding scheme
     funding_scheme = None
@@ -385,15 +384,17 @@ def _fill_ingest_fields(lead: Lead) -> Lead:
         else:
             funding_scheme = "Support At Home"
 
+
     return lead.model_copy(update = {
         "account_type": "CHSP",
-        "expected_time": "1-3 months",
-        "first_entered_as_sah_lead": date.today(),
+        "expected_time": None,
+        "first_entered_as_sah_lead": first_entered,
         "funding_scheme": funding_scheme,
         "lead_status": "Open",
         "mac_id_ndis_id": "MAC ID",
         "referral_source": "My Aged Care",
-        "sah_status": _get_sah_status(lead)
+        "sah_status": sah_status,
+        "last_wait_time_update": date.today(),
     })
 
 def _translate_requirements(reqs: str) -> str:

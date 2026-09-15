@@ -18,7 +18,7 @@ from leader.scraper import incoming_referrals, waitlist_to_ingestion
 from leader.scraper.browser import authenticated_context
 from leader.auth.session import assert_logged_in, logout
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger("leader.cli")
 
 

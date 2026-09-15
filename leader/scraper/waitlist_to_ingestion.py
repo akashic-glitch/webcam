@@ -33,11 +33,6 @@ from leader.lead_schema import Address
 from leader.rtf_address import parse_client_from_rtf
 from leader.scraper import selectors
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s - %(levelname)s - %(message)s"
-)
-
 logger = logging.getLogger("leader.scraper.waitlist_to_ingestion")
 
 FIELD_GROUPS = {
@@ -153,8 +148,8 @@ def _scrape_one(row: Locator, ledger: Ledger, referral_id: str) -> None:
 
     # Plans tab
     try:
-        approvals_fields = _scrape_plans_fields(page)
-        ledger.upsert_field_group(referral_id, "plans", "done", approvals_fields)
+        plans_fields = _scrape_plans_fields(page)
+        ledger.upsert_field_group(referral_id, "plans", "done", plans_fields)
     except SessionExpiredError:
         raise
     except Exception as exc:
@@ -227,6 +222,7 @@ def _scrape_approvals_fields(page: Page) -> dict:
 def _scrape_plans_fields(page: Page) -> dict:
     selectors.plans_tab(page).click()
 
+    page.get_by_role("button", name="Expand assessment summary").click()
     summary = page.locator("div[id='summary'] div[class='detailsummary'] div")
 
     return {
