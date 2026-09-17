@@ -119,6 +119,7 @@ class Lead(BaseModel):
     mac_id_ndis_id: str | None = Field(None, alias="MAC_ID_NDIS_ID__c")
     referral_source: str | None = Field(None, alias="Referral_Source__c")
     sah_status: str | None = Field(None, alias="HCP_Status__c")
+    region: str | None = Field(None, alias="Region__c")
 
     def to_salesforce_dict(self, include_unset_ingest_fields: bool = False) -> dict:
         """

@@ -13,6 +13,7 @@ from pydantic import ValidationError
 
 from leader.ingester.picklists import translate_picklists
 from leader.ingester.salesforce_client import SalesforceClient
+from leader.ingester.region_map import RegionMap
 from leader.ledger import Ledger
 from leader.lead_schema import Address, Lead
 
@@ -39,6 +40,7 @@ def run(ledger: Ledger, client: SalesforceClient, referral_ids: list[str], batch
     Returns the number of Leads successfully created this run.
     """
     pending = ledger.get_pending(referral_ids, {INGEST_FIELD_GROUP})
+    mapper = RegionMap()
     created = 0
 
     for referral_id in pending:
@@ -61,7 +63,14 @@ def run(ledger: Ledger, client: SalesforceClient, referral_ids: list[str], batch
                 continue
 
             lead = _build_lead(referral_id, ledger.get_lead_data(referral_id))
-            lead = _fill_ingest_fields(lead)
+            lead = _fill_ingest_fields(lead, mapper)
+
+            # check that the postal code is accepted
+            if not lead.region:
+                logger.warning(f"{referral_id} has unknown postcode {lead.address.postal_code}, skipping")
+                continue
+            elif lead.region == "Other":
+                logger.warning(f"{referral_id} with postcode {lead.address.postal_code} is outside service areas")
 
             # check if the lead is already with a provider
             if lead.sah_status and re.match(r"Committed", lead.sah_status):
@@ -363,10 +372,9 @@ def _get_sah_status(lead: Lead) -> str:
     else:
         return "No ACAT Assessment"
 
-def _fill_ingest_fields(lead: Lead) -> Lead:
+def _fill_ingest_fields(lead: Lead, mapper: RegionMap) -> Lead:
 
     sah_status = _get_sah_status(lead)
-
     first_entered = date.today() if sah_status == "Awaiting Package Assignment" else None
 
     if sah_status == "No ACAT Assessment":
@@ -395,6 +403,7 @@ def _fill_ingest_fields(lead: Lead) -> Lead:
         "referral_source": "My Aged Care",
         "sah_status": sah_status,
         "last_wait_time_update": date.today(),
+        "region": mapper.getRegion(lead.address.postal_code)
     })
 
 def _translate_requirements(reqs: str) -> str:
