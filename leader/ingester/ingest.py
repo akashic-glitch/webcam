@@ -172,9 +172,16 @@ def _get_alt_contact(dump: str) -> tuple[str, str]:
     return (match.group(1), match.group(2)) if match else ("", "")
 
 def _get_contact_description(dump: str) -> str:
-    return dump[0].split('\n')[3] if dump else ""
+    if not dump: return ""
+    dump = dump[0].replace("\n\n", "\n").split("\n")
+    if len(dump) == 3:
+        return "Self"
+    if len(dump) == 5:
+        return dump[3]
+    return ""
 
 def _split_name(original: str) -> list[str]:
+    """ Returns [suffix, first, middle, last, preferred] """
     name = original
 
     # Isolate the final preferred name in brackets if present
@@ -201,7 +208,7 @@ def _split_name(original: str) -> list[str]:
 
     middle = sep[2] if len(sep) == 4 else ""
 
-    return [None, sep[1], middle, sep[-1], preferred]
+    return [None, sep[1], middle, sep[-1], preferred or sep[1]]
 
 def _get_comm_details(dump: str) -> list[str]:
     lines = dump.split("\n")[1:]

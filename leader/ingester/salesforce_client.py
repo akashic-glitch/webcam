@@ -16,7 +16,10 @@ class SalesforceClient:
         )
 
     def create_lead(self, data: dict) -> str:
-        result = self._sf.Lead.create(data)
+        result = self._sf.Lead.create(
+            data,
+            headers={'Sforce-Duplicate-Rule-Header': 'AllowSave=true'},
+        )
         return result["id"]
 
     def check_already_known(self, mac_id: str) -> bool:
