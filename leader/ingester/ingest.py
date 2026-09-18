@@ -226,16 +226,10 @@ def _get_comm_details(dump: str) -> list[str]:
     return [primary_lang, details]
 
 def _get_acat(dump: str) -> tuple[bool, date | None]:
-    lines = dump.strip().split("\n")
-    comprehensive = lines[0].split(" ")[0] == "Comprehensive"
-
-    if not comprehensive:
+    match = re.search(r"Comprehensive Assessment\D+(\d\d?\D+\d\d\d\d)", dump)
+    if not match:
         return False, None
-
-    # lines[4] example: Finalised on 13 January 2022
-    datestr = " ".join(lines[4].split(" ")[-3:])
-
-    return True, datetime.strptime(datestr, "%d %B %Y")
+    return True, datetime.strptime(match.group(1), "%d %B %Y")
 
 def _get_level(dump: list[str]) -> str:
     if not dump: return ""
@@ -317,7 +311,19 @@ def _get_chsp_services(dump: list[str]) -> tuple[str, str]:
     return services, ";".join(requirements)
 
 def _get_sah_status(lead: Lead) -> str:
-    if not lead.sah_notes:
+    """Valid outputs:
+            Awaiting Package Assignment
+            Interim Committed
+            Assigned
+            Committed With VC
+            Committed With Another Provider
+            Opted Out
+            Not Assessed for HCP
+            No ACAT Assessment
+    """
+    if lead.acat_assessment and not lead.sah_notes:
+        return "Not Assessed for HCP"
+    elif not lead.sah_notes:
         return "No ACAT Assessment"
 
     pending = 0
