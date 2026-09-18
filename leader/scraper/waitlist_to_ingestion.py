@@ -63,6 +63,12 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200) -> int:
     while visited < batch_size:
         page.wait_for_load_state()
 
+        if page_index > selectors.get_page_index(page):
+            # site is refusing to advance pages, we must start again
+            _first_waitlist_page(page)
+            page_index = 1
+            continue
+
         rows = selectors.all_waitlisted_rows(page)
 
         if len(rows) == 0:
@@ -72,6 +78,8 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200) -> int:
         # Progress to the next page if necessary
         if row_index == len(rows):
             next_page = selectors.next_waitlist_page_btn(page)
+            #next_page = selectors.get_waitlist_page_btn(page, page_index + 1)
+            next_page.wait_for()
             if next_page.count():
                 next_page.click()
                 page.wait_for_load_state()
@@ -87,7 +95,7 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200) -> int:
         referral_id = _extract_referral_id(row)
 
         if ledger.is_done(referral_id, FIELD_GROUPS):
-            logger.info("Referral %s already fully scraped, skipping.", referral_id)
+            logger.info("Referral %s already scraped, skipping.", referral_id)
         else:
             selectors.expand_referral_row(row).click()
             logger.info(f"Doing row {row_index + 1}/{len(rows)} of page {page_index}")
@@ -160,6 +168,10 @@ def _scrape_one(row: Locator, ledger: Ledger, referral_id: str) -> None:
     # Navigate back to the waitlist
     selectors.service_referrals_nav(page).click()
     #page.wait_for_load_state()
+
+def _first_waitlist_page(page: Page):
+    selectors.incoming_referrals_tab(page).click()
+    selectors.waitlist_tab(page).click()
 
 
 def _scrape_address_phone_email(row: Locator) -> tuple[Address, str, str, str]:

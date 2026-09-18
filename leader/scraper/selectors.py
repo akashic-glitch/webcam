@@ -66,7 +66,6 @@ def view_client_report_button(row: Locator) -> Locator:
 def view_referral_summary_button(row: Locator) -> Locator:
     btn = row.page.locator("a:has-text('VIEW REFERRAL SUMMARY AND CLIENT RECORD')")
     return row.locator(btn)
-    #return row.locator("button:has-text('VIEW REFERRAL SUMMARY AND CLIENT RECORD')")
 
 
 def client_summary_tab(page: Page) -> Locator:
@@ -85,8 +84,17 @@ def plans_tab(page: Page) -> Locator:
     return page.get_by_role("tab", name="Plans")
 
 
+def get_page_index(page: Page) -> int:
+    span = page.locator("li.current").locator("span").all()[1]
+    return int(span.inner_text())
+
+
 def next_waitlist_page_btn(page: Page) -> Locator:
     return page.get_by_label(r"Next page -")
+
+
+def get_waitlist_page_btn(page: Page, num: int) -> Locator:
+    return page.get_by_text(f"{num}", exact=True)
 
 
 def field_value_by_label(page: Page, label: str) -> Locator:
