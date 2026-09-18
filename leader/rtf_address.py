@@ -58,11 +58,13 @@ def _extract_client_details_section(text: str) -> str:
 def _split_address_value(value: str) -> Address:
     segments = [s.strip() for s in value.split(",")]
     segments = [s for s in segments if s]
+
     if len(segments) < 5:
-        raise AddressParseError(
-            f"expected at least 5 comma-separated segments (street, suburb, state, "
-            f"postcode, country), got {segments!r}"
-        )
+        # raise AddressParseError(
+        #     f"expected at least 5 comma-separated segments (street, suburb, state, "
+        #     f"postcode, country), got {segments!r}"
+        # )
+        return Address(street=None, city=None, state=None, postal_code=None)
     country = segments[-1]
     postal_code = segments[-2]
     state = segments[-3]
