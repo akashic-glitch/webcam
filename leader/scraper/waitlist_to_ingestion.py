@@ -32,6 +32,7 @@ from leader.ledger import Ledger
 from leader.lead_schema import Address
 from leader.rtf_address import parse_client_from_rtf
 from leader.scraper import selectors
+from leader.ingester.salesforce_client import SalesforceClient
 
 logger = logging.getLogger("leader.scraper.waitlist_to_ingestion")
 
@@ -43,6 +44,8 @@ FIELD_GROUPS = {
     "approvals",
     "plans",
 }
+IS_KNOWN_GROUP = "already_known"
+IS_BAD_GROUP = "bad"
 
 
 def run(page: Page, ledger: Ledger, batch_size: int = 200) -> int:
@@ -51,6 +54,8 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200) -> int:
     Returns the number of referrals visited this run (not necessarily all
     fully successful - check ledger.summarize_run() for per-group failures).
     """
+    sf = SalesforceClient()
+
     assert_logged_in(page)
     selectors.service_referrals_button(page).click()
     page.wait_for_load_state()
@@ -79,7 +84,7 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200) -> int:
         if row_index == len(rows):
             next_page = selectors.next_waitlist_page_btn(page)
             #next_page = selectors.get_waitlist_page_btn(page, page_index + 1)
-            next_page.wait_for()
+            #next_page.wait_for()
             if next_page.count():
                 next_page.click()
                 page.wait_for_load_state()
@@ -95,13 +100,20 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200) -> int:
         referral_id = _extract_referral_id(row)
 
         if ledger.is_done(referral_id, FIELD_GROUPS):
-            logger.info("Referral %s already scraped, skipping.", referral_id)
+            #logger.info("Referral %s already scraped, skipping.", referral_id)
+            pass
+        elif not ledger.all_groups_false(referral_id, {IS_KNOWN_GROUP, IS_BAD_GROUP}):
+            #logger.info("Referral %s is either known or bad, skipping.", referral_id)
+            pass
+        elif sf.check_already_known(referral_id):
+            logger.info("Referral %s is already in Salesforce.", referral_id)
+            ledger.upsert_field_group(referral_id, IS_KNOWN_GROUP, True, None)
         else:
             selectors.expand_referral_row(row).click()
             logger.info(f"Doing row {row_index + 1}/{len(rows)} of page {page_index}")
             _scrape_one(row, ledger, referral_id)
-            visited += 1
             logger.info(f"Scraped {referral_id} [{visited}/{batch_size}]")
+            visited += 1
 
         row_index += 1
 
@@ -122,6 +134,7 @@ def _scrape_one(row: Locator, ledger: Ledger, referral_id: str) -> None:
     except Exception as exc:
         logger.exception("Address scrape failed for %s", referral_id)
         ledger.upsert_field_group(referral_id, "address", f"failed: {exc}")
+        ledger.upsert_field_group(referral_id, IS_BAD_GROUP, "yes")
 
     # Client summary tab
     try:
@@ -133,6 +146,7 @@ def _scrape_one(row: Locator, ledger: Ledger, referral_id: str) -> None:
     except Exception as exc:
         logger.exception("Client summary scrape failed for %s", referral_id)
         ledger.upsert_field_group(referral_id, "client_summary", f"failed: {exc}")
+        ledger.upsert_field_group(referral_id, IS_BAD_GROUP, "yes")
 
     # Client details tab
     try:
@@ -143,6 +157,7 @@ def _scrape_one(row: Locator, ledger: Ledger, referral_id: str) -> None:
     except Exception as exc:
         logger.exception("Client details scrape failed for %s", referral_id)
         ledger.upsert_field_group(referral_id, "client_details", f"failed: {exc}")
+        ledger.upsert_field_group(referral_id, IS_BAD_GROUP, "yes")
 
     # Approvals tab
     try:
@@ -153,6 +168,7 @@ def _scrape_one(row: Locator, ledger: Ledger, referral_id: str) -> None:
     except Exception as exc:
         logger.exception("Approvals scrape failed for %s", referral_id)
         ledger.upsert_field_group(referral_id, "approvals", f"failed: {exc}")
+        ledger.upsert_field_group(referral_id, IS_BAD_GROUP, "yes")
 
     # Plans tab
     try:
@@ -163,6 +179,7 @@ def _scrape_one(row: Locator, ledger: Ledger, referral_id: str) -> None:
     except Exception as exc:
         logger.exception("Plans scrape failed for %s", referral_id)
         ledger.upsert_field_group(referral_id, "plans", f"failed: {exc}")
+        ledger.upsert_field_group(referral_id, IS_BAD_GROUP, "yes")
 
 
     # Navigate back to the waitlist

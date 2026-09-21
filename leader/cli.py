@@ -61,6 +61,9 @@ def _cmd_scrape_incoming(args: argparse.Namespace) -> int:
 
 
 def _cmd_scrape_waitlist(args: argparse.Namespace) -> int:
+    if not _check_env():
+        return 1
+
     with Ledger(args.ledger_path) as ledger, authenticated_context(
         storage_state_path=args.storage_state, headless=args.headless
     ) as page:
@@ -78,17 +81,8 @@ def _cmd_scrape_waitlist(args: argparse.Namespace) -> int:
 def _cmd_ingest(args: argparse.Namespace) -> int:
     from leader.ingester import ingest
     from leader.ingester.salesforce_client import SalesforceClient
-    from dotenv import load_dotenv
 
-    load_dotenv()
-
-    missing = [
-        var
-        for var in ('SALESFORCE_DOMAIN', 'SALESFORCE_API_KEY', 'SALESFORCE_API_SECRET')
-        if not os.getenv(var)
-    ]
-    if missing:
-        logger.error("Missing required environment variable(s): %s", ", ".join(missing))
+    if not _check_env():
         return 1
 
     client = SalesforceClient()
@@ -149,6 +143,20 @@ def build_parser() -> argparse.ArgumentParser:
     logout_parser.set_defaults(func=_cmd_logout)
 
     return parser
+
+def _check_env() -> bool:
+    from dotenv import load_dotenv
+    load_dotenv()
+
+    missing = [
+        var
+        for var in ('SALESFORCE_DOMAIN', 'SALESFORCE_API_KEY', 'SALESFORCE_API_SECRET')
+        if not os.getenv(var)
+    ]
+    if missing:
+        logger.error("Missing required environment variable(s): %s", ", ".join(missing))
+        return True
+    return False
 
 
 def main(argv: list[str] | None = None) -> int:

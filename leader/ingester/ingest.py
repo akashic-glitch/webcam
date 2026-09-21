@@ -31,15 +31,19 @@ SCRAPE_FIELD_GROUPS = {
 }
 INGEST_FIELD_GROUP = "ingested"
 IS_KNOWN_GROUP = "already_known"
+COMMITTED_FIELD_GROUP = "already_committed"
 
 def run(ledger: Ledger, client: SalesforceClient, referral_ids: list[str], batch_size: int) -> int:
     """Ingest every referral_id that's fully scraped and not yet ingested.
-
     Idempotent: a referral_id already marked "ingested" in the ledger is
     skipped, so a resumed run never double-creates a Salesforce Lead.
     Returns the number of Leads successfully created this run.
     """
-    pending = ledger.get_pending(referral_ids, {INGEST_FIELD_GROUP})
+    pending = ledger.get_pending(
+        referral_ids,
+        {INGEST_FIELD_GROUP, IS_KNOWN_GROUP, COMMITTED_FIELD_GROUP},
+        SCRAPE_FIELD_GROUPS)
+
     mapper = RegionMap()
     created = 0
 
@@ -47,13 +51,6 @@ def run(ledger: Ledger, client: SalesforceClient, referral_ids: list[str], batch
 
         if batch_size > -1 and created == batch_size:
             return created
-
-        if not ledger.is_done(referral_id, SCRAPE_FIELD_GROUPS):
-            continue
-
-        if ledger.is_group_true(referral_id, IS_KNOWN_GROUP):
-            logger.info(f"{referral_id} already known; not uploading")
-            continue
 
         try:
             # check if the lead already exists in SF
@@ -75,6 +72,7 @@ def run(ledger: Ledger, client: SalesforceClient, referral_ids: list[str], batch
             # check if the lead is already with a provider
             if lead.sah_status and re.match(r"Committed", lead.sah_status):
                 logger.info(f"{referral_id} already committed; not uploading")
+                ledger.upsert_field_group(referral_id, COMMITTED_FIELD_GROUP, "done")
                 continue
 
             salesforce_id = client.create_lead(lead.to_salesforce_dict())
@@ -112,7 +110,7 @@ def _build_lead(referral_id: str, raw: dict) -> Lead:
     )
     address.format()
 
-    [name, gender_age, location, lang, primary_contact, *_] = raw["header_dump"][0].split('\n')
+    [name, gender_age, *_] = raw["header_dump"][0].split('\n')
     [gender, _, birthday_str, *_] = gender_age.split(",")
 
     yanked["gender"] = gender.strip()
@@ -153,6 +151,7 @@ def _build_lead(referral_id: str, raw: dict) -> Lead:
     yanked["sah_notes"] = _get_sah_notes(raw["sah_dump"])
     yanked["external_sign_up_date"] = _get_external_date(raw["sah_dump"])
     yanked["take_up_date"] = _get_take_up_date(raw["home_support_dump"])
+    yanked["suffix"] = None # Suffix isn't used atm
 
     return Lead(address=address, **yanked)
 
@@ -186,7 +185,7 @@ def _split_name(original: str) -> list[str]:
 
     # Isolate the final preferred name in brackets if present
     preferred = ""
-    match = re.match(r"([\w\s]+) (\(\w+\))", name)
+    match = re.match(r"(.*)\s(\([\w\s]+\))$", name)
     if match:
         name = match.group(1).strip()
         preferred = match.group(2)[1:-1]
@@ -195,20 +194,28 @@ def _split_name(original: str) -> list[str]:
     # only the first letters capitalised.
     match = re.search(r"([A-Z]{2,}) ([A-Z]{2,})$", name)
     sep = name.split(' ')
-    sep[-1] = sep[-1].capitalize()
+    sep[-1] = "-".join([s.capitalize() for s in sep[-1].split("-")])
     if match:
         sep[-2] = sep[-2].capitalize()
         sep[-2] = " ".join(sep[-2:])
         sep = sep[:-1]
 
+    if len(sep) == 2:
+        # If there are only two words then assume they are first and last names
+        return [None, sep[0], None, sep[1], sep[0]]
+
+    if len(sep) > 4:
+        # If more than 4, join words [2,...,n-1] into one middle name
+        sep = [sep[0], sep[1], " ".join(sep[2:-1]), sep[-1]]
+
     # The name string should now have either 3 or 4 words:
-    # suffix first (middle) last
+    # SUFFIX FIRST (MIDDLE) LAST PREFERRED
     if len(sep) not in [3, 4]:
-        logger.exception(f"_split_name: unexpected input '{original}'")
+        logger.error(f"_split_name - unexpected input {original}")
+        return [None, None, None, None, None]
 
     middle = sep[2] if len(sep) == 4 else ""
-
-    return [None, sep[1], middle, sep[-1], preferred or sep[1]]
+    return [sep[0], sep[1], middle, sep[-1], preferred or sep[1]]
 
 def _get_comm_details(dump: str) -> list[str]:
     lines = dump.split("\n")[1:]

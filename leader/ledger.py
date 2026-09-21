@@ -71,20 +71,31 @@ class Ledger:
 
     def is_done(self, referral_id: str, required_groups: set[str]) -> bool:
         # A referral is done once every group in required_groups is recorded as 'done'.
-        
         row = self._get_row(referral_id)
         if row is None:
             return False
         statuses = json.loads(row["field_group_status"])
         return all(statuses.get(g) == "done" for g in required_groups)
 
+    def all_groups_false(self, referral_id: str, groups: set[str]) -> bool:
+        row = self._get_row(referral_id)
+        if row is None:
+            return True
+        statuses = json.loads(row["field_group_status"])
+        return all(not bool(statuses.get(g)) for g in groups)
+
     def is_group_true(self, referral_id: str, group: str) -> bool:
         statuses = self.get_field_group_status(referral_id)
         return bool(statuses.get(group))
 
-    def get_pending(self, referral_ids: list[str], required_groups: set[str]) -> list[str]:
-        """Filter referral_ids down to those not yet fully done, preserving order."""
-        return [rid for rid in referral_ids if not self.is_done(rid, required_groups)]
+    def get_pending(self,
+        referral_ids: list[str],
+        excluded_groups: set[str],
+        required_groups: set[str]) -> list[str]:
+        """Filter referral_ids down to those which have no groups in the excluded set
+           and all groups in the required set."""
+        refs = [rid for rid in referral_ids if self.all_groups_false(rid, excluded_groups)]
+        return [rid for rid in refs if self.is_done(rid, required_groups)]
 
     def upsert_field_group(
         self,
