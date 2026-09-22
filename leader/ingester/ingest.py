@@ -32,6 +32,7 @@ SCRAPE_FIELD_GROUPS = {
 INGEST_FIELD_GROUP = "ingested"
 IS_KNOWN_GROUP = "already_known"
 COMMITTED_FIELD_GROUP = "already_committed"
+UNKNOWN_POSTCODE_GROUP = "unknown_postcode"
 
 def run(ledger: Ledger, client: SalesforceClient, referral_ids: list[str], batch_size: int) -> int:
     """Ingest every referral_id that's fully scraped and not yet ingested.
@@ -41,8 +42,12 @@ def run(ledger: Ledger, client: SalesforceClient, referral_ids: list[str], batch
     """
     pending = ledger.get_pending(
         referral_ids,
-        {INGEST_FIELD_GROUP, IS_KNOWN_GROUP, COMMITTED_FIELD_GROUP},
-        SCRAPE_FIELD_GROUPS)
+        excluded_groups={
+            IS_KNOWN_GROUP,
+            INGEST_FIELD_GROUP,
+            COMMITTED_FIELD_GROUP,
+            UNKNOWN_POSTCODE_GROUP},
+        required_groups=SCRAPE_FIELD_GROUPS)
 
     mapper = RegionMap()
     created = 0
@@ -62,9 +67,10 @@ def run(ledger: Ledger, client: SalesforceClient, referral_ids: list[str], batch
             lead = _build_lead(referral_id, ledger.get_lead_data(referral_id))
             lead = _fill_ingest_fields(lead, mapper)
 
-            # check that the postal code is accepted
-            if not lead.region:
+            # check that the postal code is accepted (None is accepted)
+            if lead.address.postal_code and not lead.region:
                 logger.warning(f"{referral_id} has unknown postcode {lead.address.postal_code}, skipping")
+                ledger.upsert_field_group(referral_id, UNKNOWN_POSTCODE_GROUP, True)
                 continue
             elif lead.region == "Other":
                 logger.warning(f"{referral_id} with postcode {lead.address.postal_code} is outside service areas")

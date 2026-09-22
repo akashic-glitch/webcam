@@ -51,10 +51,12 @@ class Address(BaseModel):
         }
 
     def format(self):
-        self.street = re.match(r"^[^\d]*(\d.*)$", self.street).group(1)
-        self.street = self.street.replace(", ", "/")
-        self.street = " ".join([w.capitalize() for w in self.street.split(" ")])
-        self.city = " ".join([w.capitalize() for w in self.city.split(" ")])
+        if self.street:
+            self.street = re.match(r"^[^\d]*(\d.*)$", self.street).group(1)
+            self.street = self.street.replace(", ", "/")
+            self.street = " ".join([w.capitalize() for w in self.street.split(" ")])
+        if self.city:
+            self.city = " ".join([w.capitalize() for w in self.city.split(" ")])
 
 class Lead(BaseModel):
     """

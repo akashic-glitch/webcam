@@ -97,7 +97,7 @@ class Ledger:
         self,
         referral_id: str,
         group: str,
-        status: str,
+        status: str | bool,
         lead_partial: dict | None = None,
     ) -> None:
         """Record the outcome of scraping one field group for one referral.
