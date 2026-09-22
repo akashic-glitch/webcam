@@ -82,7 +82,8 @@ class Ledger:
         if row is None:
             return True
         statuses = json.loads(row["field_group_status"])
-        return all(not bool(statuses.get(g)) for g in groups)
+        trues = [True, "done", "yes"]
+        return all(statuses.get(g) not in trues for g in groups)
 
     def get_pending(self,
         referral_ids: list[str],

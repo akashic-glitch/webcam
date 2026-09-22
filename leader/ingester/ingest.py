@@ -201,7 +201,7 @@ def _split_name(original: str) -> list[str]:
     match = re.search(r"([A-Z]{2,}) ([A-Z]{2,})$", name)
     sep = name.split(' ')
     sep[-1] = "-".join([s.capitalize() for s in sep[-1].split("-")])
-    if match:
+    if match and len(sep) > 2:
         sep[-2] = sep[-2].capitalize()
         sep[-2] = " ".join(sep[-2:])
         sep = sep[:-1]
