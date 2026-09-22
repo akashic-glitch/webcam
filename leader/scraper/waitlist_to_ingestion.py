@@ -56,11 +56,7 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200, start_page: int = 1) 
     """
     sf = SalesforceClient()
 
-    assert_logged_in(page)
-    selectors.service_referrals_button(page).click()
-    page.wait_for_load_state()
-
-    selectors.waitlist_tab(page).click()
+    _do_login_to_waitlist(page)
 
     visited = 0
     row_index = 0
@@ -121,9 +117,9 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200, start_page: int = 1) 
         else:
             selectors.expand_referral_row(row).click()
             logger.info(f"Doing row {row_index + 1}/{len(rows)} of page {page_index}")
-            _scrape_one(row, ledger, referral_id)
-            visited += 1
-            logger.info(f"Scraped {referral_id} [{visited}/{batch_size}]")
+            if _scrape_one(row, ledger, referral_id):
+                visited += 1
+                logger.info(f"Scraped {referral_id} [{visited}/{batch_size}]")
 
         row_index += 1
 
@@ -131,7 +127,7 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200, start_page: int = 1) 
     return visited
 
 
-def _scrape_one(row: Locator, ledger: Ledger, referral_id: str) -> None:
+def _scrape_one(row: Locator, ledger: Ledger, referral_id: str) -> bool:
     page = row.page
 
     # Address, phone, mobile and email
@@ -145,6 +141,8 @@ def _scrape_one(row: Locator, ledger: Ledger, referral_id: str) -> None:
         logger.exception("Address scrape failed for %s", referral_id)
         ledger.upsert_field_group(referral_id, "address", f"failed: {exc}")
         ledger.upsert_field_group(referral_id, IS_BAD_GROUP, "yes")
+        _attempt_restart(page)
+        return False
 
     # Client summary tab
     try:
@@ -157,6 +155,8 @@ def _scrape_one(row: Locator, ledger: Ledger, referral_id: str) -> None:
         logger.exception("Client summary scrape failed for %s", referral_id)
         ledger.upsert_field_group(referral_id, "client_summary", f"failed: {exc}")
         ledger.upsert_field_group(referral_id, IS_BAD_GROUP, "yes")
+        _attempt_restart(page)
+        return False
 
     # Client details tab
     try:
@@ -168,6 +168,8 @@ def _scrape_one(row: Locator, ledger: Ledger, referral_id: str) -> None:
         logger.exception("Client details scrape failed for %s", referral_id)
         ledger.upsert_field_group(referral_id, "client_details", f"failed: {exc}")
         ledger.upsert_field_group(referral_id, IS_BAD_GROUP, "yes")
+        _attempt_restart(page)
+        return False
 
     # Approvals tab
     try:
@@ -179,6 +181,8 @@ def _scrape_one(row: Locator, ledger: Ledger, referral_id: str) -> None:
         logger.exception("Approvals scrape failed for %s", referral_id)
         ledger.upsert_field_group(referral_id, "approvals", f"failed: {exc}")
         ledger.upsert_field_group(referral_id, IS_BAD_GROUP, "yes")
+        _attempt_restart(page)
+        return False
 
     # Plans tab
     try:
@@ -190,11 +194,20 @@ def _scrape_one(row: Locator, ledger: Ledger, referral_id: str) -> None:
         logger.exception("Plans scrape failed for %s", referral_id)
         ledger.upsert_field_group(referral_id, "plans", f"failed: {exc}")
         ledger.upsert_field_group(referral_id, IS_BAD_GROUP, "yes")
+        _attempt_restart(page)
+        return False
 
 
     # Navigate back to the waitlist
     selectors.service_referrals_nav(page).click()
+    return True
     #page.wait_for_load_state()
+
+def _do_login_to_waitlist(page: Page):
+    assert_logged_in(page)
+    selectors.service_referrals_button(page).click()
+    page.wait_for_load_state()
+    selectors.waitlist_tab(page).click()
 
 def _first_waitlist_page(page: Page):
     selectors.incoming_referrals_tab(page).click()
@@ -268,9 +281,15 @@ def _scrape_plans_fields(page: Page) -> dict:
         'summary': summary.all_inner_texts(),
     }
 
-
-
 def _extract_referral_id(row) -> str:
     matches = re.findall(r"AC\d{8}", row.inner_text())
 
     return matches[0] if len(matches) else "UNKNOWN"
+
+def _attempt_restart(page: Page):
+    logger.info("Attempting retry link back to start")
+    link = selectors.get_retry_link(page)
+    if link.count():
+        link.click()
+        _do_login_to_waitlist(page)
+

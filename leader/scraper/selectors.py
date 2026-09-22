@@ -97,6 +97,10 @@ def get_waitlist_page_btn(page: Page, num: int) -> Locator:
     return page.get_by_text(f"{num}", exact=True)
 
 
+def get_retry_link(page: Page) -> Locator:
+   return page.get_by_role("link", name="Go back and try again;")
+
+
 def field_value_by_label(page: Page, label: str) -> Locator:
     """Best-effort "label cell -> adjacent value cell" locator for simple HTML
     profile fields. Won't work for the pink/purple-row special cases in
