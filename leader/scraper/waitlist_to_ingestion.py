@@ -48,7 +48,7 @@ IS_KNOWN_GROUP = "already_known"
 IS_BAD_GROUP = "bad"
 
 
-def run(page: Page, ledger: Ledger, batch_size: int = 200) -> int:
+def run(page: Page, ledger: Ledger, batch_size: int = 200, start_page: int = 1) -> int:
     """Scrape up to batch_size waitlisted clients into ledger-persisted field groups.
 
     Returns the number of referrals visited this run (not necessarily all
@@ -65,13 +65,23 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200) -> int:
     visited = 0
     row_index = 0
     page_index = 1
+    target_index = start_page
+
     while visited < batch_size:
         page.wait_for_load_state()
 
         if page_index > selectors.get_page_index(page):
             # site is refusing to advance pages, we must start again
             _first_waitlist_page(page)
+            target_index = page_index
             page_index = 1
+            continue
+        elif target_index > page_index:
+            # skip up to 5 pages to reach the target page faster
+            next_page = min(target_index, page_index + 5)
+            logger.info(f"Jumping to page {next_page}")
+            selectors.get_waitlist_page_btn(page, next_page).click()
+            page_index = next_page
             continue
 
         rows = selectors.all_waitlisted_rows(page)
@@ -112,8 +122,8 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200) -> int:
             selectors.expand_referral_row(row).click()
             logger.info(f"Doing row {row_index + 1}/{len(rows)} of page {page_index}")
             _scrape_one(row, ledger, referral_id)
-            logger.info(f"Scraped {referral_id} [{visited}/{batch_size}]")
             visited += 1
+            logger.info(f"Scraped {referral_id} [{visited}/{batch_size}]")
 
         row_index += 1
 

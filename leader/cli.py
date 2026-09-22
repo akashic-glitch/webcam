@@ -65,9 +65,12 @@ def _cmd_scrape_waitlist(args: argparse.Namespace) -> int:
         return 1
 
     with Ledger(args.ledger_path) as ledger, authenticated_context(
-        storage_state_path=args.storage_state, headless=args.headless
+        storage_state_path=args.storage_state,
+        headless=args.headless
     ) as page:
-        visited = waitlist_to_ingestion.run(page, ledger, batch_size=args.batch_size)
+        visited = waitlist_to_ingestion.run(
+            page, ledger, batch_size=args.batch_size, start_page=args.start_page
+        )
         #summary = ledger.summarize_run(waitlist_to_ingestion.FIELD_GROUPS)
         #logger.info("Visited %d waitlisted client(s). Ledger summary: %s", visited, summary)
         check_for_silent_run(
@@ -118,6 +121,7 @@ def build_parser() -> argparse.ArgumentParser:
     scrape_waitlist.add_argument("--batch-size", type=int, default=200)
     scrape_waitlist.add_argument("--storage-state", default="storage_state.json")
     scrape_waitlist.add_argument("--headless", action="store_true")
+    scrape_waitlist.add_argument("--start-page", type=int, default=1)
     scrape_waitlist.add_argument(
         "--expect-referrals",
         action="store_true",
@@ -155,8 +159,8 @@ def _check_env() -> bool:
     ]
     if missing:
         logger.error("Missing required environment variable(s): %s", ", ".join(missing))
-        return True
-    return False
+        return False
+    return True
 
 
 def main(argv: list[str] | None = None) -> int:

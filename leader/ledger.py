@@ -84,10 +84,6 @@ class Ledger:
         statuses = json.loads(row["field_group_status"])
         return all(not bool(statuses.get(g)) for g in groups)
 
-    def is_group_true(self, referral_id: str, group: str) -> bool:
-        statuses = self.get_field_group_status(referral_id)
-        return bool(statuses.get(group))
-
     def get_pending(self,
         referral_ids: list[str],
         excluded_groups: set[str],
