@@ -176,13 +176,13 @@ def _get_alt_contact(dump: str) -> tuple[str, str]:
     match = re.search(r"\nCarer: (.+) - (\+?[\d\s]+)\n", dump)
     return (match.group(1), match.group(2)) if match else ("", "")
 
-def _get_contact_description(dump: str) -> str:
+def _get_contact_description(dump: list[str]) -> str:
     if not dump: return ""
     dump = dump[0].replace("\n\n", "\n").split("\n")
     if len(dump) == 3:
         return "Self"
     if len(dump) == 5:
-        return dump[3]
+        return dump[3].split(",")[-1].strip()
     return ""
 
 def _split_name(original: str) -> list[str]:
