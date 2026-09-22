@@ -148,6 +148,12 @@ def _scrape_one(row: Locator, ledger: Ledger, referral_id: str) -> bool:
     try:
         selectors.view_referral_summary_button(row).click()
         client_summary_fields = _scrape_client_summary_fields(page)
+        if not client_summary_fields:
+            ledger.upsert_field_group(referral_id, IS_BAD_GROUP, "yes")
+            logger.exception(f"{referral_id}: summary tab unavailable, returning to list.")
+            selectors.service_referrals_nav(page).click()
+            return False
+
         ledger.upsert_field_group(referral_id, "client_summary", "done", client_summary_fields)
     except SessionExpiredError:
         raise
@@ -161,6 +167,11 @@ def _scrape_one(row: Locator, ledger: Ledger, referral_id: str) -> bool:
     # Client details tab
     try:
         details_fields = _scrape_client_details_fields(page)
+        if not details_fields:
+            ledger.upsert_field_group(referral_id, IS_BAD_GROUP, "yes")
+            logger.exception(f"{referral_id}: details tab unavailable, returning to list.")
+            selectors.service_referrals_nav(page).click()
+            return False
         ledger.upsert_field_group(referral_id, "client_details", "done", details_fields)
     except SessionExpiredError:
         raise
@@ -174,6 +185,11 @@ def _scrape_one(row: Locator, ledger: Ledger, referral_id: str) -> bool:
     # Approvals tab
     try:
         approvals_fields = _scrape_approvals_fields(page)
+        if not approvals_fields:
+            ledger.upsert_field_group(referral_id, IS_BAD_GROUP, "yes")
+            logger.exception(f"{referral_id}: approvals tab unavailable, returning to list.")
+            selectors.service_referrals_nav(page).click()
+            return False
         ledger.upsert_field_group(referral_id, "approvals", "done", approvals_fields)
     except SessionExpiredError:
         raise
@@ -187,6 +203,11 @@ def _scrape_one(row: Locator, ledger: Ledger, referral_id: str) -> bool:
     # Plans tab
     try:
         plans_fields = _scrape_plans_fields(page)
+        if not plans_fields:
+            ledger.upsert_field_group(referral_id, IS_BAD_GROUP, "yes")
+            logger.exception(f"{referral_id}: plans tab unavailable, returning to list.")
+            selectors.service_referrals_nav(page).click()
+            return False
         ledger.upsert_field_group(referral_id, "plans", "done", plans_fields)
     except SessionExpiredError:
         raise
@@ -213,7 +234,6 @@ def _first_waitlist_page(page: Page):
     selectors.incoming_referrals_tab(page).click()
     selectors.waitlist_tab(page).click()
 
-
 def _scrape_address_phone_email(row: Locator) -> tuple[Address, str, str, str]:
     with row.page.expect_download() as download_info:
         selectors.view_client_report_button(row).click()
@@ -227,7 +247,9 @@ def _scrape_address_phone_email(row: Locator) -> tuple[Address, str, str, str]:
     return parse_client_from_rtf(rtf_text)
 
 def _scrape_client_details_fields(page: Page) -> dict:
-    selectors.client_details_tab(page).click()
+    tab = selectors.client_details_tab(page)
+    if not tab.count(): return {}
+    else: tab.click()
 
     h3 = page.get_by_role("heading", name="Personal information")
     personal_info = page.locator(".edit-group").filter(has=h3)
@@ -245,7 +267,9 @@ def _scrape_client_details_fields(page: Page) -> dict:
     }
 
 def _scrape_client_summary_fields(page: Page) -> dict:
-    selectors.client_summary_tab(page).click()
+    tab = selectors.client_summary_tab(page)
+    if not tab.count(): return {}
+    else: tab.click()
 
     header = page.locator("div.line-break.tabbed-view-header")
     assessments_row = page.locator(".panel.list-panel").first.locator(".row")
@@ -264,7 +288,10 @@ def _scrape_approvals_fields(page: Page) -> dict:
     """ Take_Up_Date__c ('Take up deadline') lives under
     the Approvals tab -> Home support Ongoing.
     """
-    selectors.approvals_tab(page).click()
+    tab = selectors.client_approvals_tab(page)
+    if not tab.count(): return {}
+    else: tab.click()
+
     home_support = page.locator("#CurrentHomesupport_0")
 
     return {
@@ -272,7 +299,9 @@ def _scrape_approvals_fields(page: Page) -> dict:
     }
 
 def _scrape_plans_fields(page: Page) -> dict:
-    selectors.plans_tab(page).click()
+    tab = selectors.client_plans_tab(page)
+    if not tab.count(): return {}
+    else: tab.click()
 
     page.get_by_role("button", name="Expand assessment summary").click()
     summary = page.locator("div[id='summary'] div[class='detailsummary'] div")

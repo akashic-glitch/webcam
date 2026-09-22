@@ -76,11 +76,11 @@ def client_details_tab(page: Page) -> Locator:
     return page.get_by_role("tab", name="Client details")
 
 
-def approvals_tab(page: Page) -> Locator:
+def client_approvals_tab(page: Page) -> Locator:
     return page.get_by_role("tab", name="Approvals")
 
 
-def plans_tab(page: Page) -> Locator:
+def client_plans_tab(page: Page) -> Locator:
     return page.get_by_role("tab", name="Plans")
 
 
