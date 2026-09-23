@@ -157,7 +157,8 @@ def _build_lead(referral_id: str, raw: dict) -> Lead:
     yanked["sah_notes"] = _get_sah_notes(raw["sah_dump"])
     yanked["external_sign_up_date"] = _get_external_date(raw["sah_dump"])
     yanked["take_up_date"] = _get_take_up_date(raw["home_support_dump"])
-    yanked["suffix"] = None # Suffix isn't used atm
+    yanked["suffix"] = None # not used
+    yanked["middle_name"] = None # not used
 
     return Lead(address=address, **yanked)
 
@@ -299,29 +300,23 @@ def _get_take_up_date(dump: list[str]) -> date | None:
 def _get_chsp_services(dump: list[str]) -> tuple[str, str]:
     # Split the dump into alternating columns separated by \n\n and re-format
     if not dump: return [None, None]
-
-    dump = dump[0].split("\n\n")
-    dump = [d.replace("Recommendations and approvals","") for d in dump]
-    dump = [d.replace("Service delivery status","") for d in dump]
-    dump = [d.strip("\n") for d in dump if d]
-
+    services = dump[0].split('Recommendations and approvals\n\n')
+    pairs = [s.split('Service delivery status\n') for s in services if s]
     rows = dict()
-    i = 0
-    while i < len(dump) - 1:
-        rows[dump[i]] = dump[i + 1]
-        i += 2
-
+    for p in pairs:
+        rows[p[0].strip('\n').replace('\n\n', ' - ')] = p[1].strip('\n')
     services, requirements = "", []
     for k in rows.keys():
         services += f"‣ {k}:\n{rows[k]}\n\n"
-
         # Is VC mentioned in this row?
         match = re.search(r"vitality club", rows[k], re.IGNORECASE)
         if match:
             requirements.append(_translate_requirements(k))
-            #requirements.append(k)
+    return services, ";".join(requirements).replace(";;", ";")
 
-    return services, ";".join(requirements)
+
+def _translate_requirements(reqs: str) -> str:
+    return ";".join(map(_requirements_map, reqs.split(","))).replace(";;", ";")
 
 def _get_sah_status(lead: Lead) -> str:
     """Valid outputs:
@@ -431,9 +426,6 @@ def _fill_ingest_fields(lead: Lead, mapper: RegionMap) -> Lead:
         "last_wait_time_update": date.today(),
         "region": mapper.getRegion(lead.address.postal_code)
     })
-
-def _translate_requirements(reqs: str) -> str:
-    return ";".join(map(_requirements_map, reqs.split(",")))
 
 def _requirements_map(req: str) -> str:
     """ Service_Type_Requirement__c values:
