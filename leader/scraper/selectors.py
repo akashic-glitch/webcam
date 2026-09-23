@@ -89,6 +89,11 @@ def get_page_index(page: Page) -> int:
     return int(span.inner_text())
 
 
+def available_page_indexes(page: Page) -> list[int]:
+    links = page.get_by_role("link", name=re.compile(r"Page \d+")).all()
+    return [int(a.inner_text()) for a in links]
+
+
 def next_waitlist_page_btn(page: Page) -> Locator:
     return page.get_by_label(r"Next page -")
 

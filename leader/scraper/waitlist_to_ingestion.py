@@ -61,23 +61,24 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200, start_page: int = 1) 
     visited = 0
     row_index = 0
     page_index = 1
+    prev_index = 0
     target_index = start_page
 
     while visited < batch_size:
         page.wait_for_load_state()
+        page_index = selectors.get_page_index(page)
 
-        if page_index > selectors.get_page_index(page):
+        if page_index == prev_index:
             # site is refusing to advance pages, we must start again
             _first_waitlist_page(page)
-            target_index = page_index
-            page_index = 1
+            prev_index = 0
             continue
-        elif target_index > page_index:
-            # skip up to 5 pages to reach the target page faster
-            next_page = min(target_index, page_index + 5)
-            logger.info(f"Jumping to page {next_page}")
-            selectors.get_waitlist_page_btn(page, next_page).click()
-            page_index = next_page
+        elif target_index != page_index:
+            # navigate to the target using the footer links
+            available_indexes = selectors.available_page_indexes(page)
+            next_page_index = _find_next_index(target_index, available_indexes)
+            logger.info(f"Jumping to page {next_page_index}")
+            selectors.get_waitlist_page_btn(page, next_page_index).click()
             continue
 
         rows = selectors.all_waitlisted_rows(page)
@@ -89,14 +90,13 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200, start_page: int = 1) 
         # Progress to the next page if necessary
         if row_index == len(rows):
             next_page = selectors.next_waitlist_page_btn(page)
-            #next_page = selectors.get_waitlist_page_btn(page, page_index + 1)
-            #next_page.wait_for()
             if next_page.count():
                 next_page.click()
                 page.wait_for_load_state()
-                page_index += 1
+                prev_index = page_index
+                target_index += 1
                 row_index = 0
-                logger.info(f"### PAGE {page_index} ###")
+                logger.info(f"### FINISHED PAGE {page_index} ###")
                 continue
             else:
                 logger.info("No more pages - stopping")
@@ -322,3 +322,9 @@ def _attempt_restart(page: Page):
         link.click()
         _do_login_to_waitlist(page)
 
+def _find_next_index(target_index: int, available_indexes: list[int]) -> int:
+    best = available_indexes[0]
+    for i in available_indexes[1:]:
+        if abs(target_index - i) < abs(target_index - best):
+            best = i
+    return best
