@@ -157,8 +157,14 @@ def _build_lead(referral_id: str, raw: dict) -> Lead:
     yanked["sah_notes"] = _get_sah_notes(raw["sah_dump"])
     yanked["external_sign_up_date"] = _get_external_date(raw["sah_dump"])
     yanked["take_up_date"] = _get_take_up_date(raw["home_support_dump"])
+
+    # Override some values
     yanked["suffix"] = None # not used
     yanked["middle_name"] = None # not used
+    if "first_name" in raw.keys():
+        yanked["first_name"] = raw["first_name"]
+    if "preferred_phone" in raw.keys():
+        yanked["phone"] = raw["preferred_phone"]
 
     return Lead(address=address, **yanked)
 
@@ -298,7 +304,6 @@ def _get_take_up_date(dump: list[str]) -> date | None:
     return datetime.strptime(lines[index + 1], "%d %B %Y")
 
 def _get_chsp_services(dump: list[str]) -> tuple[str, str]:
-    # Split the dump into alternating columns separated by \n\n and re-format
     if not dump: return [None, None]
     services = dump[0].split('Recommendations and approvals\n\n')
     pairs = [s.split('Service delivery status\n') for s in services if s]
@@ -313,7 +318,6 @@ def _get_chsp_services(dump: list[str]) -> tuple[str, str]:
         if match:
             requirements.append(_translate_requirements(k))
     return services, ";".join(requirements).replace(";;", ";")
-
 
 def _translate_requirements(reqs: str) -> str:
     return ";".join(map(_requirements_map, reqs.split(","))).replace(";;", ";")

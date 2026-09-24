@@ -40,11 +40,6 @@ def waitlist_tab(page: Page) -> Locator:
     return page.get_by_role("tab", name="Waitlist")
 
 
-def accept_to_waitlist_button(row: Locator) -> Locator:
-    btn = row.page.locator("button:has-text('ACCEPT TO WAITLIST')")
-    return row.locator(btn)
-
-
 def accept_button_in_modal(page: Page) -> Locator:
     return page.locator("button:text-is('Accept')").first
 
@@ -53,19 +48,22 @@ def all_waitlisted_rows(page: Page) -> Locator:
     return page.locator('.cardrow').all()
 
 
+def accept_to_waitlist_button(row: Locator) -> Locator:
+    #btn = row.page.locator("button:has-text('ACCEPT TO WAITLIST')")
+    #return row.locator(btn)
+    return row.locator("button:has-text('ACCEPT TO WAITLIST')")
+
+
 def expand_referral_row(row: Locator) -> Locator:
-    btn = row.page.get_by_role("button", name=r"Expand details for")
-    return row.locator(btn)
+    return row.get_by_role("button", name=r"Expand details for")
 
 
 def view_client_report_button(row: Locator) -> Locator:
-    btn = row.page.locator("button:has-text('VIEW CLIENT REPORT')")
-    return row.locator(btn)
+    return row.locator("button:has-text('VIEW CLIENT REPORT')")
 
 
 def view_referral_summary_button(row: Locator) -> Locator:
-    btn = row.page.locator("a:has-text('VIEW REFERRAL SUMMARY AND CLIENT RECORD')")
-    return row.locator(btn)
+    return row.locator("a:has-text('VIEW REFERRAL SUMMARY AND CLIENT RECORD')")
 
 
 def client_summary_tab(page: Page) -> Locator:

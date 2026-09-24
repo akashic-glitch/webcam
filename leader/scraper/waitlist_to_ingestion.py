@@ -115,7 +115,6 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200, start_page: int = 1) 
             logger.info("Referral %s is already in Salesforce.", referral_id)
             ledger.upsert_field_group(referral_id, IS_KNOWN_GROUP, True, None)
         else:
-            selectors.expand_referral_row(row).click()
             logger.info(f"Doing row {row_index + 1}/{len(rows)} of page {page_index}")
             if _scrape_one(row, ledger, referral_id):
                 visited += 1
@@ -128,7 +127,20 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200, start_page: int = 1) 
 
 
 def _scrape_one(row: Locator, ledger: Ledger, referral_id: str) -> bool:
+    selectors.expand_referral_row(row).click()
     page = row.page
+
+    # First name
+    first_name = row.locator(".firstname .value").inner_text()
+    ledger.upsert_field_group(referral_id, "first_name", "done", {'first_name': first_name})
+
+    # Preferred contact number
+    rowtext = row.locator(".popupdata").inner_text()
+    match = re.search(r"Preferred contact number\s+([\w ]+)\n", rowtext)
+    if match:
+        ledger.upsert_field_group(
+            referral_id, "preferred_phone", "done", {'preferred_phone': match.group(1)}
+        )
 
     # Address, phone, mobile and email
     try:
