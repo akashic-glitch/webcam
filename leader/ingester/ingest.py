@@ -34,7 +34,12 @@ IS_KNOWN_GROUP = "already_known"
 COMMITTED_FIELD_GROUP = "already_committed"
 UNKNOWN_POSTCODE_GROUP = "unknown_postcode"
 
-def run(ledger: Ledger, client: SalesforceClient, referral_ids: list[str], batch_size: int) -> int:
+def run(
+    ledger: Ledger,
+    client: SalesforceClient
+    referral_ids: list[str],
+    batch_size: int,
+    update_ingested: bool = False) -> int:
     """Ingest every referral_id that's fully scraped and not yet ingested.
     Idempotent: a referral_id already marked "ingested" in the ledger is
     skipped, so a resumed run never double-creates a Salesforce Lead.

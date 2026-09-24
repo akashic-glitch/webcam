@@ -48,7 +48,12 @@ IS_KNOWN_GROUP = "already_known"
 IS_BAD_GROUP = "bad"
 
 
-def run(page: Page, ledger: Ledger, batch_size: int = 200, start_page: int = 1) -> int:
+def run(
+    page: Page,
+    ledger: Ledger,
+    start_page: int = 1,
+    batch_size: int = 200,
+    update_ingested: bool = False) -> int:
     """Scrape up to batch_size waitlisted clients into ledger-persisted field groups.
 
     Returns the number of referrals visited this run (not necessarily all

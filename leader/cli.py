@@ -69,7 +69,11 @@ def _cmd_scrape_waitlist(args: argparse.Namespace) -> int:
         headless=args.headless
     ) as page:
         visited = waitlist_to_ingestion.run(
-            page, ledger, batch_size=args.batch_size, start_page=args.start_page
+            page,
+            ledger,
+            batch_size=args.batch_size,
+            start_page=args.start_page,
+            update_ingested=args.update_ingested
         )
         #summary = ledger.summarize_run(waitlist_to_ingestion.FIELD_GROUPS)
         #logger.info("Visited %d waitlisted client(s). Ledger summary: %s", visited, summary)
@@ -92,7 +96,12 @@ def _cmd_ingest(args: argparse.Namespace) -> int:
 
     with Ledger(args.ledger_path) as ledger:
         referral_ids = ledger.all_referral_ids()
-        created = ingest.run(ledger, client, referral_ids, batch_size=args.batch_size)
+        created = ingest.run(
+            ledger,
+            client,
+            referral_ids,
+            batch_size=args.batch_size,
+            update_ingested=args.update_ingested)
         logger.info("Ingested %d Lead(s) into Salesforce.", created)
     return 0
 
@@ -101,6 +110,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="leader")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
+    # SCRAPE INCOMING
     scrape_incoming = subparsers.add_parser(
         "scrape-incoming", help="Accept incoming referrals to the waitlist."
     )
@@ -115,13 +125,16 @@ def build_parser() -> argparse.ArgumentParser:
     _add_common_args(scrape_incoming)
     scrape_incoming.set_defaults(func=_cmd_scrape_incoming)
 
+
+    # SCRAPE WAITLIST
     scrape_waitlist = subparsers.add_parser(
         "scrape-waitlist", help="Scrape waitlisted clients into ledger-persisted Leads."
     )
     scrape_waitlist.add_argument("--batch-size", type=int, default=200)
     scrape_waitlist.add_argument("--storage-state", default="storage_state.json")
-    scrape_waitlist.add_argument("--headless", action="store_true")
     scrape_waitlist.add_argument("--start-page", type=int, default=1)
+    scrape_waitlist.add_argument("--headless", action="store_true")
+    scrape_waitlist.add_argument("--update-ingested", action="store_true")
     scrape_waitlist.add_argument(
         "--expect-referrals",
         action="store_true",
@@ -130,20 +143,26 @@ def build_parser() -> argparse.ArgumentParser:
     _add_common_args(scrape_waitlist)
     scrape_waitlist.set_defaults(func=_cmd_scrape_waitlist)
 
+
+    # INGEST
     ingest_parser = subparsers.add_parser(
         "ingest", help="Ingest fully-scraped ledger rows into Salesforce."
     )
     ingest_parser.add_argument("--batch-size", type=int, default=-1)
+    ingest_parser.add_argument("--update-ingested", action="store_true")
     ingest_parser.set_defaults(func=_cmd_ingest)
     _add_common_args(ingest_parser)
 
+
+    # LOGIN
     login_parser = subparsers.add_parser("login")
     login_parser.add_argument("--storage-state", default="storage_state.json")
     login_parser.set_defaults(func=_cmd_login)
 
+
+    # LOGOUT
     logout_parser = subparsers.add_parser("logout")
     logout_parser.add_argument("--storage-state", default="storage_state.json")
-    logout_parser.add_argument("--headless", action="store_true")
     logout_parser.set_defaults(func=_cmd_logout)
 
     return parser
