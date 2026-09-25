@@ -467,6 +467,7 @@ def _requirements_map(req: str) -> str:
     Podiatry
     Nutrition and Dietetics
     Social Support Individual
+    Allied Health
     Home Care Package (not used here)
     Case Manager (not used here)
     Home Support Assessment (not used here)
@@ -483,4 +484,6 @@ def _requirements_map(req: str) -> str:
         return "Nutrition and Dietetics"
     if re.search(r"social support", req, re.IGNORECASE):
         return "Social Support Individual"
+    if re.search(r"allied health", req, re.IGNORECASE):
+        return "Allied Health"
     return ""
