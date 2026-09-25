@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 import re
+import csv
 from datetime import date, datetime, timezone
 
 from pydantic import ValidationError
@@ -45,6 +46,7 @@ def run(
     ledger: Ledger,
     client: SalesforceClient,
     batch_size: int,
+    id_csv: str,
     ingested_only: bool = False) -> int:
     """Ingest every referral_id that's fully scraped and not yet ingested.
     Idempotent: a referral_id already marked "ingested" in the ledger is
@@ -57,11 +59,17 @@ def run(
     else:
         EXCLUDED_GROUPS.add(INGEST_FIELD_GROUP)
 
-    referral_ids = ledger.all_referral_ids()
-    pending = ledger.get_pending(
-        referral_ids,
-        excluded_groups=EXCLUDED_GROUPS,
-        required_groups=REQUIRED_GROUPS)
+    if id_csv:
+        with open(id_csv, newline='', encoding='utf-8') as f:
+            reader = csv.reader(f)
+            next(reader)
+            pending = [line[0] for line in reader]
+    else:
+        referral_ids = ledger.all_referral_ids()
+        pending = ledger.get_pending(
+            referral_ids,
+            excluded_groups=EXCLUDED_GROUPS,
+            required_groups=REQUIRED_GROUPS)
 
     mapper = RegionMap()
     created, updated = 0, 0
@@ -79,6 +87,9 @@ def run(
                 continue
 
             lead_data = ledger.get_lead_data(referral_id)
+            if not lead_data:
+                continue
+                
             lead = _build_lead(referral_id, lead_data)
             lead = _fill_ingest_fields(lead, mapper)
 

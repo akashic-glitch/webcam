@@ -98,8 +98,10 @@ def _cmd_ingest(args: argparse.Namespace) -> int:
         created, updated = ingest.run(
             ledger,
             client,
+            id_csv=args.id_csv,
             batch_size=args.batch_size,
-            ingested_only=args.ingested_only)
+            ingested_only=args.ingested_only or bool(args.id_csv),
+        )
         if created:
             logger.info("Ingested %d Lead(s) into Salesforce.", created)
         if updated:
@@ -151,6 +153,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ingest_parser.add_argument("--batch-size", type=int, default=-1)
     ingest_parser.add_argument("--ingested-only", action="store_true")
+    ingest_parser.add_argument("--id-csv", default="")
     ingest_parser.set_defaults(func=_cmd_ingest)
     _add_common_args(ingest_parser)
 
