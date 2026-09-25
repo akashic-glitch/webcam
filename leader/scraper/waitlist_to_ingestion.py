@@ -75,7 +75,8 @@ def run(
 
         if page_index == prev_index:
             # site is refusing to advance pages, we must start again
-            _first_waitlist_page(page)
+            _to_first_waitlist_page(page)
+            logger.info("Back to page 1")
             prev_index = 0
             continue
         elif target_index != page_index:
@@ -247,7 +248,7 @@ def _do_login_to_waitlist(page: Page):
     page.wait_for_load_state()
     selectors.waitlist_tab(page).click()
 
-def _first_waitlist_page(page: Page):
+def _to_first_waitlist_page(page: Page):
     selectors.incoming_referrals_tab(page).click()
     selectors.waitlist_tab(page).click()
 

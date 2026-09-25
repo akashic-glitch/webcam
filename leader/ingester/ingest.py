@@ -27,7 +27,7 @@ COMMITTED_FIELD_GROUP = "already_committed"
 UPDATED_FIELD_GROUP = "updated"
 UNKNOWN_POSTCODE_GROUP = "unknown_postcode"
 
-SCRAPE_FIELD_GROUPS = {
+REQUIRED_GROUPS = {
     "address",
     "contact",
     "client_summary",
@@ -35,7 +35,7 @@ SCRAPE_FIELD_GROUPS = {
     "approvals",
     "plans"
 }
-EXCLUDE_GROUPS = {
+EXCLUDED_GROUPS = {
     IS_KNOWN_GROUP,
     COMMITTED_FIELD_GROUP,
     UNKNOWN_POSTCODE_GROUP,
@@ -53,15 +53,15 @@ def run(
     """
 
     if ingested_only:
-        SCRAPE_FIELD_GROUPS.add(INGEST_FIELD_GROUP)
+        REQUIRED_GROUPS.add(INGEST_FIELD_GROUP)
     else:
-        EXCLUDE_GROUPS.add(INGEST_FIELD_GROUP)
+        EXCLUDED_GROUPS.add(INGEST_FIELD_GROUP)
 
     referral_ids = ledger.all_referral_ids()
     pending = ledger.get_pending(
         referral_ids,
-        excluded_groups=EXCLUDE_GROUPS,
-        required_groups=SCRAPE_FIELD_GROUPS)
+        excluded_groups=EXCLUDED_GROUPS,
+        required_groups=REQUIRED_GROUPS)
 
     mapper = RegionMap()
     created, updated = 0, 0
@@ -342,7 +342,7 @@ def _get_chsp_services(dump: list[str]) -> tuple[str, str]:
     for k in rows.keys():
         services += f"‣ {k}:\n{rows[k]}\n\n"
         # Is VC mentioned in this row?
-        match = re.search(r"vitality club", rows[k], re.IGNORECASE)
+        match = re.search(r"vitality club|multiple referrals", rows[k], re.IGNORECASE)
         if match:
             requirements.append(_translate_requirements(k))
     return services, ";".join(requirements).replace(";;", ";")
