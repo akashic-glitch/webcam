@@ -95,14 +95,15 @@ def _cmd_ingest(args: argparse.Namespace) -> int:
     client = SalesforceClient()
 
     with Ledger(args.ledger_path) as ledger:
-        referral_ids = ledger.all_referral_ids()
-        created = ingest.run(
+        created, updated = ingest.run(
             ledger,
             client,
-            referral_ids,
             batch_size=args.batch_size,
-            update_ingested=args.update_ingested)
-        logger.info("Ingested %d Lead(s) into Salesforce.", created)
+            ingested_only=args.ingested_only)
+        if created:
+            logger.info("Ingested %d Lead(s) into Salesforce.", created)
+        if updated:
+            logger.info("Updated %d Lead(s) in Salesforce.", updated)
     return 0
 
 
@@ -149,7 +150,7 @@ def build_parser() -> argparse.ArgumentParser:
         "ingest", help="Ingest fully-scraped ledger rows into Salesforce."
     )
     ingest_parser.add_argument("--batch-size", type=int, default=-1)
-    ingest_parser.add_argument("--update-ingested", action="store_true")
+    ingest_parser.add_argument("--ingested-only", action="store_true")
     ingest_parser.set_defaults(func=_cmd_ingest)
     _add_common_args(ingest_parser)
 

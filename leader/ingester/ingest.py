@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import logging
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 from pydantic import ValidationError
 
@@ -21,41 +21,50 @@ logger = logging.getLogger("leader.ingester.ingest")
 
 import pprint
 
+INGEST_FIELD_GROUP = "ingested"
+IS_KNOWN_GROUP = "already_known"
+COMMITTED_FIELD_GROUP = "already_committed"
+UPDATED_FIELD_GROUP = "updated"
+UNKNOWN_POSTCODE_GROUP = "unknown_postcode"
+
 SCRAPE_FIELD_GROUPS = {
     "address",
     "contact",
     "client_summary",
     "client_details",
     "approvals",
-    "plans",
+    "plans"
 }
-INGEST_FIELD_GROUP = "ingested"
-IS_KNOWN_GROUP = "already_known"
-COMMITTED_FIELD_GROUP = "already_committed"
-UNKNOWN_POSTCODE_GROUP = "unknown_postcode"
+EXCLUDE_GROUPS = {
+    IS_KNOWN_GROUP,
+    COMMITTED_FIELD_GROUP,
+    UNKNOWN_POSTCODE_GROUP,
+}
 
 def run(
     ledger: Ledger,
-    client: SalesforceClient
-    referral_ids: list[str],
+    client: SalesforceClient,
     batch_size: int,
-    update_ingested: bool = False) -> int:
+    ingested_only: bool = False) -> int:
     """Ingest every referral_id that's fully scraped and not yet ingested.
     Idempotent: a referral_id already marked "ingested" in the ledger is
     skipped, so a resumed run never double-creates a Salesforce Lead.
     Returns the number of Leads successfully created this run.
     """
+
+    if ingested_only:
+        SCRAPE_FIELD_GROUPS.add(INGEST_FIELD_GROUP)
+    else:
+        EXCLUDE_GROUPS.add(INGEST_FIELD_GROUP)
+
+    referral_ids = ledger.all_referral_ids()
     pending = ledger.get_pending(
         referral_ids,
-        excluded_groups={
-            IS_KNOWN_GROUP,
-            INGEST_FIELD_GROUP,
-            COMMITTED_FIELD_GROUP,
-            UNKNOWN_POSTCODE_GROUP},
+        excluded_groups=EXCLUDE_GROUPS,
         required_groups=SCRAPE_FIELD_GROUPS)
 
     mapper = RegionMap()
-    created = 0
+    created, updated = 0, 0
 
     for referral_id in pending:
 
@@ -64,12 +73,13 @@ def run(
 
         try:
             # check if the lead already exists in SF
-            if client.check_already_known(referral_id):
+            if not ingested_only and client.check_already_known(referral_id):
                 logger.info(f"{referral_id} already in SF; not uploading")
                 ledger.upsert_field_group(referral_id, IS_KNOWN_GROUP, True, None)
                 continue
 
-            lead = _build_lead(referral_id, ledger.get_lead_data(referral_id))
+            lead_data = ledger.get_lead_data(referral_id)
+            lead = _build_lead(referral_id, lead_data)
             lead = _fill_ingest_fields(lead, mapper)
 
             # check that the postal code is accepted (None is accepted)
@@ -86,12 +96,23 @@ def run(
                 ledger.upsert_field_group(referral_id, COMMITTED_FIELD_GROUP, "done")
                 continue
 
-            salesforce_id = client.create_lead(lead.to_salesforce_dict())
-            ledger.upsert_field_group(
-                referral_id, INGEST_FIELD_GROUP, "done", {"salesforce_id": salesforce_id}
-            )
-            logger.info(f"New lead {salesforce_id} created for {referral_id}")
-            created += 1
+            if ingested_only:
+                salesforce_id = dict(lead_data).get("salesforce_id")
+                if not client.update_lead(salesforce_id, lead.to_salesforce_dict()):
+                    continue
+                now = datetime.now(timezone.utc).isoformat()
+                ledger.upsert_field_group(
+                    referral_id, UPDATED_FIELD_GROUP, "done", {"last_update": now}
+                )
+                logger.info(f"lead {salesforce_id} updated for {referral_id}")
+                updated += 1
+            else:
+                salesforce_id = client.create_lead(lead.to_salesforce_dict())
+                ledger.upsert_field_group(
+                    referral_id, INGEST_FIELD_GROUP, "done", {"salesforce_id": salesforce_id}
+                )
+                logger.info(f"New lead {salesforce_id} created for {referral_id}")
+                created += 1
         except ValidationError as exc:
             logger.error("Referral %s failed Lead validation: %s", referral_id, exc)
             ledger.upsert_field_group(referral_id, INGEST_FIELD_GROUP, f"failed: {exc}")
@@ -99,7 +120,7 @@ def run(
             logger.exception("Referral %s failed to ingest", referral_id)
             ledger.upsert_field_group(referral_id, INGEST_FIELD_GROUP, f"failed: {exc}")
 
-    return created
+    return created, updated
 
 
 def _build_lead(referral_id: str, raw: dict) -> Lead:
@@ -170,6 +191,8 @@ def _build_lead(referral_id: str, raw: dict) -> Lead:
         yanked["first_name"] = raw["first_name"]
     if "preferred_phone" in raw.keys():
         yanked["phone"] = raw["preferred_phone"]
+    else:
+        yanked["phone"] = yanked["mobile"]
 
     return Lead(address=address, **yanked)
 

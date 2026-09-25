@@ -1,8 +1,12 @@
 from __future__ import annotations
 
 import os
+import logging
 from simple_salesforce import Salesforce
 from simple_salesforce.format import format_soql
+from simple_salesforce.exceptions import SalesforceError
+
+logger = logging.getLogger("leader.ingester.ingest")
 
 
 class SalesforceClient:
@@ -21,6 +25,14 @@ class SalesforceClient:
             headers={'Sforce-Duplicate-Rule-Header': 'AllowSave=true'},
         )
         return result["id"]
+
+    def update_lead(self, salesforce_id: str, data: dict) -> bool:
+        try:
+            self._sf.Lead.update(salesforce_id, data)
+            return True
+        except Salesforce as e:
+            logger.exception(f"Update failed: {e.status_code} - {e.content}")
+            return False
 
     def check_already_known(self, mac_id: str) -> bool:
         res = self._sf.search(f"FIND {{{mac_id}}} LIMIT 1")
