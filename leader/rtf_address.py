@@ -81,7 +81,7 @@ def _split_address_value(value: str) -> Address:
     )
 
 
-def parse_client_from_rtf(rtf_text: str) -> tuple[Address, str, str, str]:
+def parse_client_from_rtf(rtf_text: str) -> tuple[str, Address, str, str, str]:
     """Given the full text of a client-summary .rtf file, return the client's Address,
        home phone, mobile phone and email"""
     plain_text = rtf_to_text(rtf_text)
@@ -110,4 +110,4 @@ def parse_client_from_rtf(rtf_text: str) -> tuple[Address, str, str, str]:
     if re.search(_EMAIL_RE, match.group(3)):
         email = match.group(3).strip("\n")
 
-    return address, phone, mobile, email
+    return section, address, phone, mobile, email

@@ -150,9 +150,10 @@ def _scrape_one(row: Locator, ledger: Ledger, referral_id: str) -> bool:
 
     # Address, phone, mobile and email
     try:
-        address, phone, mobile, email = _scrape_address_phone_email(row)
+        section, address, phone, mobile, email = _scrape_address_phone_email(row)
         ledger.upsert_field_group(referral_id, "address", "done", address.to_salesforce_dict())
         ledger.upsert_field_group(referral_id, "contact", "done", {'contact': {'phone': phone, 'mobile': mobile, 'email': email}})
+        ledger.upsert_field_group(referral_id, "attachment", "done", {'attachment': section})
     except SessionExpiredError:
         raise
     except Exception as exc:
@@ -252,7 +253,7 @@ def _to_first_waitlist_page(page: Page):
     selectors.incoming_referrals_tab(page).click()
     selectors.waitlist_tab(page).click()
 
-def _scrape_address_phone_email(row: Locator) -> tuple[Address, str, str, str]:
+def _scrape_address_phone_email(row: Locator) -> tuple[str, Address, str, str, str]:
     with row.page.expect_download() as download_info:
         selectors.view_client_report_button(row).click()
     download = download_info.value
