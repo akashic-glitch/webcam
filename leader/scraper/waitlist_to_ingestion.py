@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import logging
 import tempfile
+import csv
 import re
 from pathlib import Path
 
@@ -51,6 +52,7 @@ IS_BAD_GROUP = "bad"
 def run(
     page: Page,
     ledger: Ledger,
+    id_csv: str,
     start_page: int = 1,
     batch_size: int = 200,
     update_ingested: bool = False) -> int:
@@ -59,6 +61,14 @@ def run(
     Returns the number of referrals visited this run (not necessarily all
     fully successful - check ledger.summarize_run() for per-group failures).
     """
+
+    # Load the requested referral ids if a csv file was given
+    if id_csv:
+        with open(id_csv, newline='', encoding='utf-8') as f:
+            reader = csv.reader(f)
+            next(reader)
+            referral_ids = [line[0] for line in reader]
+
     sf = SalesforceClient()
 
     _do_login_to_waitlist(page)
@@ -111,16 +121,20 @@ def run(
         row = rows[row_index]
         referral_id = _extract_referral_id(row)
 
-        if ledger.is_done(referral_id, FIELD_GROUPS):
-            #logger.info("Referral %s already scraped, skipping.", referral_id)
-            pass
+        if id_csv and referral_id in referral_ids:
+            do_row = True
+        elif ledger.is_done(referral_id, FIELD_GROUPS):
+            do_row = False
         elif not ledger.all_groups_false(referral_id, {IS_KNOWN_GROUP, IS_BAD_GROUP}):
-            #logger.info("Referral %s is either known or bad, skipping.", referral_id)
-            pass
+            do_row = False
         elif sf.check_already_known(referral_id):
             logger.info("Referral %s is already in Salesforce.", referral_id)
             ledger.upsert_field_group(referral_id, IS_KNOWN_GROUP, True, None)
+            do_row = False
         else:
+            do_row = True
+
+        if do_row:
             logger.info(f"Doing row {row_index + 1}/{len(rows)} of page {page_index}")
             if _scrape_one(row, ledger, referral_id):
                 visited += 1

@@ -71,6 +71,7 @@ def _cmd_scrape_waitlist(args: argparse.Namespace) -> int:
         visited = waitlist_to_ingestion.run(
             page,
             ledger,
+            id_csv=args.id_csv,
             batch_size=args.batch_size,
             start_page=args.start_page,
             update_ingested=args.update_ingested
@@ -138,6 +139,7 @@ def build_parser() -> argparse.ArgumentParser:
     scrape_waitlist.add_argument("--start-page", type=int, default=1)
     scrape_waitlist.add_argument("--headless", action="store_true")
     scrape_waitlist.add_argument("--update-ingested", action="store_true")
+    scrape_waitlist.add_argument("--id-csv", default="")
     scrape_waitlist.add_argument(
         "--expect-referrals",
         action="store_true",
