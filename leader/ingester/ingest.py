@@ -224,12 +224,21 @@ def _get_alt_contact(dump: str) -> tuple[str, str]:
 
 def _get_contact_description(dump: list[str]) -> str:
     if not dump: return ""
-    dump = dump[0].replace("\n\n", "\n").split("\n")
-    if len(dump) == 3:
-        return "Self"
-    if len(dump) == 5:
-        return dump[3].split(",")[-1].strip()
-    return ""
+    info = dump[0].split("\n\n")
+    if len(info) == 2:
+        return "self"
+    if len(info) != 4:
+        logger.error(f"_get_contact_description - unexpected input {dump[0]}")
+        return ""
+    relation = info[2].split(',')[1]
+    name = " ".join([s.capitalize() for s in info[1].split(" ")])
+    if re.search(r"child", relation, re.IGNORECASE):
+        relation = "child"
+    elif re.search(r"spouse|partner", relation, re.IGNORECASE):
+        relation = "partner"
+    else:
+        relation = "rep"
+    return f"{name} ({relation})"
 
 def _split_name(original: str) -> list[str]:
     """ Returns [suffix, first, middle, last, preferred] """
