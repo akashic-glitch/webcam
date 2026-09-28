@@ -88,8 +88,8 @@ def run(
 
             lead_data = ledger.get_lead_data(referral_id)
             if not lead_data:
-                continue
-                
+               continue
+
             lead = _build_lead(referral_id, lead_data)
             lead = _fill_ingest_fields(lead, mapper)
 
@@ -349,17 +349,20 @@ def _get_chsp_services(dump: list[str]) -> tuple[str, str]:
     rows = dict()
     for p in pairs:
         rows[p[0].strip('\n').replace('\n\n', ' - ')] = p[1].strip('\n')
-    services, requirements = "", []
+    services, requirements = "", set()
     for k in rows.keys():
         services += f"‣ {k}:\n{rows[k]}\n\n"
         # Is VC mentioned in this row?
         match = re.search(r"vitality club|multiple referrals", rows[k], re.IGNORECASE)
         if match:
-            requirements.append(_translate_requirements(k))
-    return services, ";".join(requirements).replace(";;", ";")
+            for r in _translate_requirements(k):
+                requirements.add(r)
+    return services, ";".join(requirements)
 
-def _translate_requirements(reqs: str) -> str:
-    return ";".join(map(_requirements_map, reqs.split(","))).replace(";;", ";")
+def _translate_requirements(reqs: str) -> set[str]:
+    reqset = set(map(_requirements_map, reqs.split(",")))
+    reqset.discard("")
+    return reqset
 
 def _get_sah_status(lead: Lead) -> str:
     """Valid outputs:
