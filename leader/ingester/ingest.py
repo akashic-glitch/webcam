@@ -27,6 +27,7 @@ IS_KNOWN_GROUP = "already_known"
 COMMITTED_FIELD_GROUP = "already_committed"
 UPDATED_FIELD_GROUP = "updated"
 UNKNOWN_POSTCODE_GROUP = "unknown_postcode"
+CONVERTED_GROUP = "converted"
 
 REQUIRED_GROUPS = {
     "address",
@@ -40,6 +41,7 @@ EXCLUDED_GROUPS = {
     IS_KNOWN_GROUP,
     COMMITTED_FIELD_GROUP,
     UNKNOWN_POSTCODE_GROUP,
+    CONVERTED_GROUP
 }
 
 def run(
@@ -354,7 +356,7 @@ def _get_take_up_date(dump: list[str]) -> date | None:
 def _get_chsp_services(dump: list[str]) -> tuple[str, str]:
     if not dump: return [None, None]
     services = dump[0].split('Recommendations and approvals\n\n')
-    pairs = [s.split('Service delivery status\n') for s in services if s]
+    pairs = [s.split('Service delivery status') for s in services if s]
     rows = dict()
     for p in pairs:
         rows[p[0].strip('\n').replace('\n\n', ' - ')] = p[1].strip('\n')

@@ -121,18 +121,19 @@ def run(
         row = rows[row_index]
         referral_id = _extract_referral_id(row)
 
-        if id_csv and referral_id in referral_ids:
-            do_row = True
-        elif ledger.is_done(referral_id, FIELD_GROUPS):
-            do_row = False
-        elif not ledger.all_groups_false(referral_id, {IS_KNOWN_GROUP, IS_BAD_GROUP}):
-            do_row = False
-        elif sf.check_already_known(referral_id):
-            logger.info("Referral %s is already in Salesforce.", referral_id)
-            ledger.upsert_field_group(referral_id, IS_KNOWN_GROUP, True, None)
-            do_row = False
+        if id_csv:
+            do_row = referral_id in referral_ids
         else:
-            do_row = True
+            if ledger.is_done(referral_id, FIELD_GROUPS):
+                do_row = False
+            elif not ledger.all_groups_false(referral_id, {IS_KNOWN_GROUP, IS_BAD_GROUP}):
+                do_row = False
+            elif sf.check_already_known(referral_id):
+                logger.info("Referral %s is already in Salesforce.", referral_id)
+                ledger.upsert_field_group(referral_id, IS_KNOWN_GROUP, True, None)
+                do_row = False
+            else:
+                do_row = True
 
         if do_row:
             logger.info(f"Doing row {row_index + 1}/{len(rows)} of page {page_index}")
