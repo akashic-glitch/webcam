@@ -161,10 +161,13 @@ def _build_lead(referral_id: str, raw: dict) -> Lead:
     yanked["gender"] = gender.strip()
     yanked["birthdate"] = datetime.strptime(birthday_str.strip(), "%d %B %Y")
     yanked["mac_summary"] = _format_summary(raw["summary"])
-    yanked["contact_description"] = _get_contact_description(raw["primary_contact_dump"])
 
     [
         yanked["phone"],
+        yanked["contact_description"]
+    ] = _get_primary_contact(raw["header_dump"])
+    [
+        phone_attachment,
         yanked["mobile"],
         yanked["email"],
     ] = _get_contact(raw["contact"])
@@ -202,10 +205,11 @@ def _build_lead(referral_id: str, raw: dict) -> Lead:
     yanked["middle_name"] = None # not used
     if "first_name" in raw.keys():
         yanked["first_name"] = raw["first_name"]
-    if "preferred_phone" in raw.keys():
-        yanked["phone"] = raw["preferred_phone"]
-    else:
-        yanked["phone"] = yanked["mobile"]
+    if not yanked["phone"]:
+        if "preferred_phone" in raw.keys():
+            yanked["phone"] = raw["preferred_phone"]
+        else:
+            yanked["phone"] = yanked["mobile"] or phone_attachment
 
     return Lead(address=address, **yanked)
 
@@ -224,6 +228,28 @@ def _get_alt_contact(dump: str) -> tuple[str, str]:
     match = re.search(r"\nCarer: (.+) - (\+?[\d\s]+)\n", dump)
     return (match.group(1), match.group(2)) if match else ("", "")
 
+def _get_primary_contact(dump: list[str]) -> tuple[str | None, str | None]:
+    if not dump:
+        return None, None
+    match = re.search(r"Primary contact:.*\t(.*)\n", dump[0])
+    if not match:
+        return None, None
+    contact = match.group(1)
+    match = re.search(r"([\w\s'-]+) \((.+)\) - ([\d ]+)", contact)
+    if not match:
+        return None, "self"
+    name, relation, phone = match.group(1), match.group(2), match.group(3)
+    if relation.lower() == "self":
+        return phone, "self"
+    if re.search(r"child", relation, re.IGNORECASE):
+        relation = "child"
+    elif re.search(r"spouse|partner", relation, re.IGNORECASE):
+        relation = "partner"
+    else:
+        relation = "rep"
+    name = " ".join([s.capitalize() for s in name.split(" ")])
+    return phone, f"{name} ({relation})"
+
 def _get_contact_description(dump: list[str]) -> str:
     if not dump: return ""
     info = dump[0].split("\n\n")
@@ -232,7 +258,7 @@ def _get_contact_description(dump: list[str]) -> str:
     if len(info) != 4:
         logger.error(f"_get_contact_description - unexpected input {dump[0]}")
         return ""
-    relation = info[2].split(',')[1]
+    relation = info[2]
     name = " ".join([s.capitalize() for s in info[1].split(" ")])
     if re.search(r"child", relation, re.IGNORECASE):
         relation = "child"
