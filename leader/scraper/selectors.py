@@ -49,8 +49,6 @@ def all_waitlisted_rows(page: Page) -> Locator:
 
 
 def accept_to_waitlist_button(row: Locator) -> Locator:
-    #btn = row.page.locator("button:has-text('ACCEPT TO WAITLIST')")
-    #return row.locator(btn)
     return row.locator("button:has-text('ACCEPT TO WAITLIST')")
 
 
@@ -97,7 +95,7 @@ def next_waitlist_page_btn(page: Page) -> Locator:
 
 
 def get_waitlist_page_btn(page: Page, num: int) -> Locator:
-    return page.get_by_text(f"{num}", exact=True)
+    return page.get_by_role("link", name=f"{num}")
 
 
 def get_retry_link(page: Page) -> Locator:

@@ -39,7 +39,7 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200) -> int:
 
     accepted = 0
     row_index = 0
-    page_index = 1
+    #page_index = 1
 
     while accepted < batch_size:
         page.wait_for_load_state()
@@ -56,9 +56,8 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200) -> int:
             if next_page.count():
                 next_page.click()
                 page.wait_for_load_state()
-                page_index += 1
                 row_index = 0
-                logger.info(f"### PAGE {page_index} ###")
+                logger.info(f"### NEXT PAGE ###")
                 continue
             else:
                 logger.info("No more pages - stopping")
@@ -77,7 +76,6 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200) -> int:
             selectors.expand_referral_row(row).click()
             accept_btn = selectors.accept_to_waitlist_button(row)
             if accept_btn.count() == 0:
-                logger.info(f"Unable to accept referral for {referral_id}, skipping")
                 row_index += 1
                 continue
             accept_btn.click()
@@ -86,7 +84,6 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200) -> int:
             accept_btn.wait_for(state="detached")
             
             accepted += 1
-            row_index += 1
 
             ledger.upsert_field_group(referral_id, FIELD_GROUP, "done")
             logger.info(f"Accepted {referral_id} [{accepted}/{batch_size}]")

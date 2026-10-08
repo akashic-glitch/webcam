@@ -79,7 +79,7 @@ def run(
     for referral_id in pending:
 
         if batch_size > -1 and created == batch_size:
-            return created
+            return created, updated
 
         try:
             # check if the lead already exists in SF
@@ -100,8 +100,6 @@ def run(
                 logger.warning(f"{referral_id} has unknown postcode {lead.address.postal_code}, skipping")
                 ledger.upsert_field_group(referral_id, UNKNOWN_POSTCODE_GROUP, True)
                 continue
-            elif lead.region == "Other":
-                logger.warning(f"{referral_id} with postcode {lead.address.postal_code} is outside service areas")
 
             # check if the lead is already with a provider
             if lead.sah_status and re.match(r"Committed", lead.sah_status):
