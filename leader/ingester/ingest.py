@@ -369,13 +369,10 @@ def _get_external_date(dump: list[str]) -> date | None:
 
 def _get_take_up_date(dump: list[str]) -> date | None:
     if not dump: return None
-
-    lines = [line.strip() for line in dump[0].split("\n")]
-    lines = [line for line in lines if line]
-    index = lines.index("Take up deadline") if "Take up deadline" in lines else -1
-
-    if index < 0 or not lines[index + 1]: return None
-    return datetime.strptime(lines[index + 1], "%d %B %Y")
+    match = re.search(r"Take up deadline\s+([\w ]+)\n", dump[0], re.IGNORECASE)
+    if match:
+        return datetime.strptime(match.group(1), "%d %B %Y")
+    return None
 
 def _get_chsp_services(dump: list[str]) -> tuple[str, str]:
     if not dump: return [None, None]
