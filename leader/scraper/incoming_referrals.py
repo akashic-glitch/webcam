@@ -76,9 +76,10 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200) -> int:
             selectors.expand_referral_row(row).click()
             accept_btn = selectors.accept_to_waitlist_button(row)
             if accept_btn.count() == 0:
+                logger.info(f"Unable to accept {referral_id}")
                 row_index += 1
                 continue
-            accept_btn.click()
+            accept_btn.first.click()
             accept_btn = selectors.accept_button_in_modal(page)
             accept_btn.click()
             accept_btn.wait_for(state="detached")

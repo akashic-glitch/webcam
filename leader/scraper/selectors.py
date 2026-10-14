@@ -49,7 +49,7 @@ def all_waitlisted_rows(page: Page) -> Locator:
 
 
 def accept_to_waitlist_button(row: Locator) -> Locator:
-    return row.locator("button:has-text('ACCEPT TO WAITLIST')")
+    return row.get_by_role("button").filter(has_text="ACCEPT")
 
 
 def expand_referral_row(row: Locator) -> Locator:
