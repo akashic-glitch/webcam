@@ -70,6 +70,7 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200) -> int:
             # Mark as not done and try again
             ledger.upsert_field_group(referral_id, FIELD_GROUP, "not done")
             logger.info(f"Retrying {referral_id}")
+            accepted -= 1
             continue
 
         try:

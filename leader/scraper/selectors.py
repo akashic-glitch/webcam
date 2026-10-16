@@ -40,16 +40,16 @@ def waitlist_tab(page: Page) -> Locator:
     return page.get_by_role("tab", name="Waitlist")
 
 
-def accept_button_in_modal(page: Page) -> Locator:
-    return page.locator("button:text-is('Accept')").first
-
-
 def all_waitlisted_rows(page: Page) -> Locator:
     return page.locator('.cardrow').all()
 
 
 def accept_to_waitlist_button(row: Locator) -> Locator:
-    return row.get_by_role("button").filter(has_text="ACCEPT")
+    return row.locator("button:has-text('ACCEPT TO WAITLIST')")
+
+
+def accept_button_in_modal(page: Page) -> Locator:
+    return page.locator("button:text-is('Accept')").first
 
 
 def expand_referral_row(row: Locator) -> Locator:
