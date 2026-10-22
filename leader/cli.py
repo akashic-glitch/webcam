@@ -14,7 +14,7 @@ import sys
 
 from leader.ledger import DEFAULT_LEDGER_PATH, Ledger
 from leader.notify import LoggingNotifier, check_for_silent_run
-from leader.scraper import incoming_referrals, waitlist_to_ingestion
+from leader.scraper import incoming_referrals, waitlist_to_ingestion, reports
 from leader.scraper.browser import authenticated_context
 from leader.auth.session import assert_logged_in, logout
 
@@ -86,6 +86,24 @@ def _cmd_scrape_waitlist(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_get_reports(args: argparse.Namespace) -> int:
+    if not _check_env():
+        return 1
+
+    with Ledger(args.ledger_path) as ledger, authenticated_context(
+        storage_state_path=args.storage_state,
+        headless=args.headless
+    ) as page:
+        visited = reports.run(
+            page,
+            ledger,
+            id_csv=args.id_csv,
+            batch_size=args.batch_size,
+            start_page=args.start_page,
+        )
+    return 0
+
+
 def _cmd_ingest(args: argparse.Namespace) -> int:
     from leader.ingester import ingest
     from leader.ingester.salesforce_client import SalesforceClient
@@ -147,6 +165,19 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_common_args(scrape_waitlist)
     scrape_waitlist.set_defaults(func=_cmd_scrape_waitlist)
+
+
+    # GET REPORTS
+    get_reports = subparsers.add_parser(
+        "get-reports", help="Retrieve contact details from the reports list."
+    )
+    get_reports.add_argument("--batch-size", type=int, default=200)
+    get_reports.add_argument("--storage-state", default="storage_state.json")
+    get_reports.add_argument("--start-page", type=int, default=1)
+    get_reports.add_argument("--headless", action="store_true")
+    get_reports.add_argument("--id-csv", default="")
+    _add_common_args(get_reports)
+    get_reports.set_defaults(func=_cmd_get_reports)
 
 
     # INGEST

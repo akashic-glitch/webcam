@@ -44,7 +44,7 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200) -> int:
     while accepted < batch_size:
         page.wait_for_load_state()
 
-        rows = selectors.all_waitlisted_rows(page)
+        rows = selectors.all_rows(page)
 
         if len(rows) == 0:
             logger.info("Incoming referrals list empty - stopping.")
@@ -52,7 +52,7 @@ def run(page: Page, ledger: Ledger, batch_size: int = 200) -> int:
 
         # Progress to the next page if necessary
         if row_index == len(rows):
-            next_page = selectors.next_waitlist_page_btn(page)
+            next_page = selectors.next_page_btn(page)
             if next_page.count():
                 next_page.click()
                 page.wait_for_load_state()

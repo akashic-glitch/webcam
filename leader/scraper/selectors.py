@@ -27,6 +27,10 @@ def service_referrals_button(page: Page) -> Locator:
     return page.locator("#Servicereferrals")
 
 
+def reports_and_documents_button(page: Page) -> Locator:
+    return page.locator("#Reportsanddocuments")
+
+
 def service_referrals_nav(page: Page) -> Locator:
     return page.locator("a").filter(has_text="Service referrals").filter(visible=True).first
 
@@ -40,7 +44,7 @@ def waitlist_tab(page: Page) -> Locator:
     return page.get_by_role("tab", name="Waitlist")
 
 
-def all_waitlisted_rows(page: Page) -> Locator:
+def all_rows(page: Page) -> Locator:
     return page.locator('.cardrow').all()
 
 
@@ -58,6 +62,10 @@ def expand_referral_row(row: Locator) -> Locator:
 
 def view_client_report_button(row: Locator) -> Locator:
     return row.locator("button:has-text('VIEW CLIENT REPORT')")
+
+
+def view_client_report_link(row: Locator) -> Locator:
+    return row.locator("a").filter(has_text=r"View")
 
 
 def view_referral_summary_button(row: Locator) -> Locator:
@@ -90,7 +98,7 @@ def available_page_indexes(page: Page) -> list[int]:
     return [int(a.inner_text()) for a in links]
 
 
-def next_waitlist_page_btn(page: Page) -> Locator:
+def next_page_btn(page: Page) -> Locator:
     return page.get_by_label(r"Next page -")
 
 
@@ -98,17 +106,35 @@ def get_waitlist_page_btn(page: Page, num: int) -> Locator:
     return page.get_by_role("link", name=f"{num}")
 
 
+def get_reports_page_btn(page: Page, num: int) -> Locator:
+    return page.get_by_role("link", name=f"Page {num}")
+
+
 def get_retry_link(page: Page) -> Locator:
    return page.get_by_role("link", name="Go back and try again;")
 
 
-def field_value_by_label(page: Page, label: str) -> Locator:
-    """Best-effort "label cell -> adjacent value cell" locator for simple HTML
-    profile fields. Won't work for the pink/purple-row special cases in
-    lead_fields_annotated.csv (CHSP Services, SAH Notes, Service Type
-    Requirement) - those need dedicated locators once the real table
-    structure is visible.
-    """
-    return page.get_by_text(label, exact=True).locator(
-        "xpath=following-sibling::*[1]"
-    )
+# def field_value_by_label(page: Page, label: str) -> Locator:
+#     """Best-effort "label cell -> adjacent value cell" locator for simple HTML
+#     profile fields. Won't work for the pink/purple-row special cases in
+#     lead_fields_annotated.csv (CHSP Services, SAH Notes, Service Type
+#     Requirement) - those need dedicated locators once the real table
+#     structure is visible.
+#     """
+#     return page.get_by_text(label, exact=True).locator(
+#         "xpath=following-sibling::*[1]"
+#     )
+
+
+def find_next_index(target_index: int, available_indexes: list[int]) -> int:
+    best = available_indexes[0]
+    for i in available_indexes[1:]:
+        if abs(target_index - i) < abs(target_index - best):
+            best = i
+    return best
+
+
+def extract_referral_id(row) -> str:
+    matches = re.findall(r"AC\d{8}", row.inner_text())
+
+    return matches[0] if len(matches) else "UNKNOWN"

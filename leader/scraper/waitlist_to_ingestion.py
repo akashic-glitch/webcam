@@ -38,8 +38,6 @@ from leader.ingester.salesforce_client import SalesforceClient
 logger = logging.getLogger("leader.scraper.waitlist_to_ingestion")
 
 FIELD_GROUPS = {
-    "address",
-    "contact",
     "client_summary",
     "client_details",
     "approvals",
@@ -89,15 +87,15 @@ def run(
             logger.info("Back to page 1")
             prev_index = 0
             continue
-        elif target_index != page_index:
+        elif page_index != target_index:
             # navigate to the target using the footer links
             available_indexes = selectors.available_page_indexes(page)
-            next_page_index = _find_next_index(target_index, available_indexes)
+            next_page_index = selectors.find_next_index(target_index, available_indexes)
             logger.info(f"Jumping to page {next_page_index}")
             selectors.get_waitlist_page_btn(page, next_page_index).click()
             continue
 
-        rows = selectors.all_waitlisted_rows(page)
+        rows = selectors.all_rows(page)
 
         if len(rows) == 0:
             logger.info("Waitlist empty - stopping.")
@@ -105,7 +103,7 @@ def run(
 
         # Progress to the next page if necessary
         if row_index == len(rows):
-            next_page = selectors.next_waitlist_page_btn(page)
+            next_page = selectors.next_page_btn(page)
             if next_page.count():
                 next_page.click()
                 page.wait_for_load_state()
@@ -119,7 +117,7 @@ def run(
                 break
 
         row = rows[row_index]
-        referral_id = _extract_referral_id(row)
+        referral_id = selectors.extract_referral_id(row)
 
         if id_csv:
             do_row = referral_id in referral_ids
@@ -163,20 +161,8 @@ def _scrape_one(row: Locator, ledger: Ledger, referral_id: str) -> bool:
             referral_id, "preferred_phone", "done", {'preferred_phone': match.group(1)}
         )
 
-    # Address, phone, mobile and email
-    try:
-        section, address, phone, mobile, email = _scrape_address_phone_email(row)
-        ledger.upsert_field_group(referral_id, "address", "done", address.to_salesforce_dict())
-        ledger.upsert_field_group(referral_id, "contact", "done", {'contact': {'phone': phone, 'mobile': mobile, 'email': email}})
-        ledger.upsert_field_group(referral_id, "attachment", "done", {'attachment': section})
-    except SessionExpiredError:
-        raise
-    except Exception as exc:
-        logger.exception("Address scrape failed for %s", referral_id)
-        ledger.upsert_field_group(referral_id, "address", f"failed: {exc}")
-        ledger.upsert_field_group(referral_id, IS_BAD_GROUP, "yes")
-        _attempt_restart(page)
-        return False
+    # Request that a report be generated, and continue
+    selectors.view_client_report_button(row).click()
 
     # Client summary tab
     try:
@@ -344,21 +330,9 @@ def _scrape_plans_fields(page: Page) -> dict:
         'summary': summary.all_inner_texts(),
     }
 
-def _extract_referral_id(row) -> str:
-    matches = re.findall(r"AC\d{8}", row.inner_text())
-
-    return matches[0] if len(matches) else "UNKNOWN"
-
 def _attempt_restart(page: Page):
     logger.info("Attempting retry link back to start")
     link = selectors.get_retry_link(page)
     if link.count():
         link.click()
         _do_login_to_waitlist(page)
-
-def _find_next_index(target_index: int, available_indexes: list[int]) -> int:
-    best = available_indexes[0]
-    for i in available_indexes[1:]:
-        if abs(target_index - i) < abs(target_index - best):
-            best = i
-    return best
