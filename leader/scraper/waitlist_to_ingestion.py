@@ -45,6 +45,7 @@ FIELD_GROUPS = {
 }
 IS_KNOWN_GROUP = "already_known"
 IS_BAD_GROUP = "bad"
+REPORT_REQUESTED_GROUP = "report_requested"
 
 
 def run(
@@ -81,7 +82,10 @@ def run(
         page.wait_for_load_state()
         page_index = selectors.get_page_index(page)
 
-        if page_index == prev_index:
+        if page_index < 0:
+            logger.info("We are lost - stopping.")
+            break
+        elif page_index == prev_index:
             # site is refusing to advance pages, we must start again
             _to_first_waitlist_page(page)
             logger.info("Back to page 1")
@@ -162,7 +166,9 @@ def _scrape_one(row: Locator, ledger: Ledger, referral_id: str) -> bool:
         )
 
     # Request that a report be generated, and continue
-    selectors.view_client_report_button(row).click()
+    if not ledger.is_done(referral_id, {REPORT_REQUESTED_GROUP}):
+        selectors.view_client_report_button(row).click()
+        ledger.upsert_field_group(referral_id, REPORT_REQUESTED_GROUP, "done")
 
     # Client summary tab
     try:
@@ -268,8 +274,7 @@ def _scrape_address_phone_email(row: Locator) -> tuple[str, Address, str, str, s
 
 def _scrape_client_details_fields(page: Page) -> dict:
     tab = selectors.client_details_tab(page)
-    if not tab.count(): return {}
-    else: tab.click()
+    if not _check_tab(page, tab): return {}
 
     h3 = page.get_by_role("heading", name="Personal information")
     personal_info = page.locator(".edit-group").filter(has=h3)
@@ -288,8 +293,7 @@ def _scrape_client_details_fields(page: Page) -> dict:
 
 def _scrape_client_summary_fields(page: Page) -> dict:
     tab = selectors.client_summary_tab(page)
-    if not tab.count(): return {}
-    else: tab.click()
+    if not _check_tab(page, tab): return {}
 
     header = page.locator("div.line-break.tabbed-view-header")
     assessments_row = page.locator(".panel.list-panel").first.locator(".row")
@@ -309,8 +313,7 @@ def _scrape_approvals_fields(page: Page) -> dict:
     the Approvals tab -> Home support Ongoing.
     """
     tab = selectors.client_approvals_tab(page)
-    if not tab.count(): return {}
-    else: tab.click()
+    if not _check_tab(page, tab): return {}
 
     home_support = page.locator("#CurrentHomesupport_0")
 
@@ -320,8 +323,7 @@ def _scrape_approvals_fields(page: Page) -> dict:
 
 def _scrape_plans_fields(page: Page) -> dict:
     tab = selectors.client_plans_tab(page)
-    if not tab.count(): return {}
-    else: tab.click()
+    if not _check_tab(page, tab): return {}
 
     page.get_by_role("button", name="Expand assessment summary").click()
     summary = page.locator("div[id='summary'] div[class='detailsummary'] div")
@@ -336,3 +338,12 @@ def _attempt_restart(page: Page):
     if link.count():
         link.click()
         _do_login_to_waitlist(page)
+
+def _check_tab(page: Page, tab: Locator) -> bool:
+    if not tab.count():
+        return False
+    tab.click()
+    if page.get_by_text("No data found").count():
+        return False
+    return True
+

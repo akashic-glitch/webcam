@@ -89,8 +89,10 @@ def client_plans_tab(page: Page) -> Locator:
 
 
 def get_page_index(page: Page) -> int:
-    span = page.locator("li.current").locator("span").all()[1]
-    return int(span.inner_text())
+    spans = page.locator("li.current").locator("span").all()
+    if len(spans) >= 2:
+        return int(spans[1].inner_text())
+    return -1
 
 
 def available_page_indexes(page: Page) -> list[int]:
