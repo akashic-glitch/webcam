@@ -307,6 +307,9 @@ def _split_name(original: str) -> list[str]:
 def _get_comm_details(dump: str) -> list[str]:
     lines = dump.split("\n")[1:]
 
+    if len(lines) < 1:
+        return ["", ""]
+
     # Primary language is the final word of the first remaining line
     primary_lang = lines[0].split(" ")[-1]
 
